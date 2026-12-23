@@ -1,7 +1,14 @@
 // Nạp danh sách làng nghề, và dữ liệu minh họa đúng một lần khi SEED_DEMO=1.
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { db, dbUrl, settings, workshops } from '@/db';
-import { seedDemo, seedVillages, wipeDemo } from '@/lib/demo';
+import { seedDemo, seedVillages } from '@/lib/demo';
+import { seedDemoExpansion } from '@/lib/demo-expansion';
+import { readDemoGuideFiles, seedDemoGuides } from '@/lib/demo-guides-import';
+import { join } from 'node:path';
+import { SHOPS } from '@/lib/demo-data';
+import { recognizeManualDemo } from '@/lib/demo-legacy';
+import { allowDemoAddition } from '@/lib/demo-seed-policy';
+import { slugify } from '@/lib/util';
 
 async function once(key: string, run: () => Promise<unknown>, say: string) {
   const [mark] = await db.insert(settings).values({ key, value: new Date().toISOString() }).onConflictDoNothing().returning();
@@ -10,13 +17,32 @@ async function once(key: string, run: () => Promise<unknown>, say: string) {
 }
 async function main() {
   if (!dbUrl()) return;
-  // Danh sách làng nghề là dữ liệu thật, luôn có.
   await once('villages_3', seedVillages, '[làng nghề] Đã cập nhật danh sách.');
-  if (process.env.SEED_DEMO !== '1') return;
-  const has = (await db.select({ id: workshops.id }).from(workshops).where(eq(workshops.demo, true)).limit(1)).length > 0;
-  // Đã xóa trong Cài đặt thì không tự nạp lại. Đổi số sau demo_ khi nội dung minh họa thay đổi nhiều.
+  const baseSlugs = SHOPS.map(s => slugify(s.name));
+  const base = await db.select({ id: workshops.id }).from(workshops).where(and(eq(workshops.demo, true), inArray(workshops.slug, baseSlugs))).limit(1);
+  const [marker] = await db.select().from(settings).where(eq(settings.key, 'demo_4'));
   const [old] = await db.select().from(settings).where(eq(settings.key, 'demo_seeded'));
-  if (!has && old) return;
-  await once('demo_4', async () => { if (has) await wipeDemo(); await seedDemo(); await db.insert(settings).values({ key: 'demo_seeded', value: 'v4' }).onConflictDoNothing(); }, '[minh họa] Đã nạp năm xưởng, 22 món và bài viết.');
+  const expansion = allowDemoAddition(process.env, 'SEED_DEMO_EXPANSION'), guides = allowDemoAddition(process.env, 'SEED_DEMO_GUIDES');
+  const [anyDemo] = await db.select({ id: workshops.id }).from(workshops).where(eq(workshops.demo, true)).limit(1);
+  // Existing demo: only additive changes. A missing legacy marker must never
+  // trigger a destructive wipe/reset. Auto-expand a verified demo_4 environment.
+  if (anyDemo) {
+    let verified = !!marker;
+    if (!verified && !old && (expansion || guides) && process.env.VERCEL_ENV !== 'preview') verified = await recognizeManualDemo();
+    if (expansion && base.length && verified && await seedDemoExpansion()) console.log('[minh họa] Đã thêm 5 xưởng, 10 món và 20 hồ sơ minh họa.');
+    // Nạp bài chỉ cho dữ liệu demo_4 đã có sẵn, hoặc mẫu thủ công gốc được nhận diện chính xác.
+    // Không dùng CLI import có chế độ ghi trực tiếp; cùng hàm với các kiểm tra khóa riêng.
+    if (base.length && verified && guides) {
+      const files = ['travel.json', 'consumer.json', 'consumer-extra.json', 'diy.json'].map(f => join(process.cwd(), 'docs', 'demo-guides', f));
+      const result = await seedDemoGuides(await readDemoGuideFiles(files), { automatic: true });
+      console.log(`[bài minh họa] Đã thêm ${result.inserted.length} bài, bỏ qua ${result.skipped.length} bài trùng.`);
+    }
+    return;
+  }
+  // Do not revive a removed demo, and do not create demo data by default on
+  // a non-demo installation. Fresh local demos still support explicit seeding.
+  if (old || marker || process.env.SEED_DEMO !== '1') return;
+  await once('demo_4', async () => { await seedDemo(); await db.insert(settings).values({ key: 'demo_seeded', value: 'v4' }).onConflictDoNothing(); }, '[minh họa] Đã nạp năm xưởng, 22 món và bài viết.');
+  if (expansion && await seedDemoExpansion()) console.log('[minh họa] Đã thêm 5 xưởng, 10 món và 20 hồ sơ minh họa.');
 }
-main().then(() => process.exit(0), (e) => { console.error('[nạp dữ liệu]', e); process.exit(0); });
+main().then(() => process.exit(0), (e) => { console.error('[nạp dữ liệu]', e); process.exit(1); });

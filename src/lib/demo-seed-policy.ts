@@ -1,0 +1,4 @@
+/** Vercel preview builds may share production DB. Require explicit opt-in there for new demo imports. */
+export function allowDemoAddition(env: Record<string,string|undefined>, flag: 'SEED_DEMO_EXPANSION'|'SEED_DEMO_GUIDES') {
+  return env[flag] !== '0' && (env.VERCEL_ENV !== 'preview' || env[flag] === '1');
+}

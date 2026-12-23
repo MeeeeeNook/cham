@@ -82,8 +82,7 @@ export async function actWorkshop(fd: FormData | string, need: { owner?: boolean
   if (need.approved && a.workshop.status !== 'approved') throw new Oops('Xưởng cần được CHẠM duyệt trước.');
   return { user, workshop: a.workshop, isOwner: a.role === 'owner' };
 }
-/** Chỉ cho quay lại đường dẫn trong ứng dụng. */
-export const safeNext = (s: unknown) => (typeof s === 'string' && /^\/(?![\/\\])[^\s\\]*$/.test(s) ? s : '/');
+export { safeNext } from './return-path';
 export async function clientIp() {
   const h = await headers();
   return (h.get('x-real-ip') || h.get('x-forwarded-for')?.split(',')[0] || 'local').trim();

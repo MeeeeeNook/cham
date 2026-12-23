@@ -18,6 +18,7 @@ const config: NextConfig = {
           { key: 'Permissions-Policy', value: 'camera=(self), geolocation=(), microphone=(self)' },
         ],
       },
+      { source: '/tra-loi-khach', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }, { key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Cache-Control', value: 'private, no-store' }] },
       { source: '/giai-thich-cham.pdf', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }, { key: 'Cache-Control', value: 'no-cache' }] },
       { source: '/:f(cham-video.mp4|cham-poster.jpg)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
     ];

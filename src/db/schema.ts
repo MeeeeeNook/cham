@@ -372,6 +372,22 @@ export const inquiries = pgTable('inquiries', {
   answeredAt: at('answered_at'),
 }, (t) => [index('inquiries_workshop').on(t.workshopId, t.status, t.createdAt), index('inquiries_product').on(t.productId)]);
 
+/** Optional guest reply email; only hashes of capability tokens are stored. */
+export const guestReplyMail = pgTable('guest_reply_mail', {
+  inquiryId: uuid('inquiry_id').primaryKey().references(() => inquiries.id, { onDelete: 'cascade' }),
+  lang: text('lang').$type<'vi' | 'en'>().notNull(),
+  addressHash: text('address_hash').notNull(),
+  verifyHash: text('verify_hash').unique(),
+  stopHash: text('stop_hash').notNull().unique(),
+  readHash: text('read_hash').unique(),
+  expiresAt: at('expires_at').notNull(),
+  confirmedAt: at('confirmed_at'),
+  stoppedAt: at('stopped_at'),
+  claimedAt: at('claimed_at'),
+  deliveredAt: at('delivered_at'),
+  readExpiresAt: at('read_expires_at'),
+});
+
 export const reports = pgTable('reports', {
   id: id(),
   code: text('code').notNull().default(''),

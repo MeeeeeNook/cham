@@ -1,0 +1,28 @@
+{
+  "cham-demo-chon-luc-bao-quan": [],
+  "cham-demo-nguoi-lam-ghi-gi": [],
+  "cham-demo-tham-lang-nghe": [],
+  "cham-demo-bang-chung-nhan-dien": [],
+  "cham-demo-mon-qua-giay-noi": [
+    {
+      "title": "CHẠM: Hỏi đáp",
+      "path": "/hoi-dap",
+      "reference": "src/app/(khach)/hoi-dap/page.tsx",
+      "scope": "Transfer links and ownership claim codes"
+    }
+  ],
+  "cham-demo-doc-ho-chieu-can-than": [
+    {
+      "title": "CHẠM: Hỏi đáp",
+      "path": "/hoi-dap",
+      "reference": "src/app/(khach)/hoi-dap/page.tsx",
+      "scope": "Scan, lookup, claim code, ownership transfer, QR copy risk, NFC types, verification limits"
+    },
+    {
+      "title": "CHẠM: Hướng dẫn người mua",
+      "path": "/huong-dan",
+      "reference": "src/app/(khach)/huong-dan/page.tsx",
+      "scope": "Compare image and serial, recall status, second-hand proof and transfer"
+    }
+  ]
+}

@@ -13,6 +13,7 @@ import { admins, notify, staffOf } from '@/lib/notify';
 import { addEvent, cleanCode, settle } from '@/lib/passport';
 import { isKind } from '@/lib/posts';
 import { sendInquiry } from '@/lib/inquiry';
+import { guestMailEnabled, notifyGuestReply } from '@/lib/guest-mail';
 import { nfcMaster } from '@/lib/tap';
 import { code, int, mustId, Oops, slugify, str, uid } from '@/lib/util';
 
@@ -135,7 +136,11 @@ export const follow = act(async (fd) => {
 /* ---------- Hỏi xưởng, đặt lịch thăm ---------- */
 export const ask = act(async (fd) => {
   await guard(`ask:${await clientIp()}`, 12, 3600);
-  return sendInquiry(fd, await getUser());
+  try { return await sendInquiry(fd, await getUser()); }
+  catch (e) {
+    if (fd.get('replyEmail') === '1' && !(e instanceof Oops)) throw new Oops(L('Chưa gửi được yêu cầu. Thử lại sau ít phút.', 'Could not send the inquiry. Please try again later.'));
+    throw e;
+  }
 });
 export const answer = act(async (fd) => {
   const { workshop: w } = await actWorkshop(fd), id = mustId(fd);
@@ -144,7 +149,14 @@ export const answer = act(async (fd) => {
   if (!q) throw new Oops(L('Không tìm thấy tin này.', 'We could not find this message.'));
   if (q.shown && q.kind !== 'question') await db.update(inquiries).set({ shown: false }).where(eq(inquiries.id, id));
   if (q.userId) await notify([q.userId], { title: L(`${w.name} đã trả lời bạn`, `${w.name} replied to you`), body: reply.length > 200 ? `${reply.slice(0, 200)}…` : reply, href: '/tin-nhan' });
-  return { ok: q.userId ? L('Đã gửi. Khách có thông báo.', 'Sent. The customer has been notified.') : L('Đã lưu câu trả lời. Khách này không có tài khoản nên không nhận được thông báo, bạn gọi hoặc nhắn họ nhé.', 'Saved. This customer has no account and cannot be notified, so please call or message them.') };
+  if (!q.userId) {
+    if (!guestMailEnabled()) return { ok: L('Đã lưu câu trả lời. Khách này không có tài khoản nên không nhận được thông báo, bạn gọi hoặc nhắn họ nhé.', 'Saved. This guest has no account and cannot be notified, so please call or message them.') };
+    const result = await notifyGuestReply(q.id);
+    if (result === 'sent') return { ok: L('Đã lưu câu trả lời và gửi một email thông báo cho khách đã xác nhận.', 'Saved and sent one email notification to the verified guest.') };
+    if (result === 'failed') return { ok: L('Đã lưu câu trả lời. Chưa xác nhận gửi được email; hãy liên hệ trực tiếp với khách.', 'Reply saved. Email delivery could not be confirmed; contact the guest directly.') };
+    return { ok: L('Đã lưu câu trả lời. Khách sẽ nhận email nếu đã chọn và xác nhận đúng hạn; nếu chưa, bạn có thể liên hệ trực tiếp.', 'Reply saved. The guest receives one email if they opted in and confirm on time; otherwise contact them directly.') };
+  }
+  return { ok: L('Đã gửi. Khách có thông báo.', 'Sent. The customer has been notified.') };
 });
 export const closeInquiry = act(async (fd) => {
   const { workshop: w } = await actWorkshop(fd);

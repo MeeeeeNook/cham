@@ -8,6 +8,10 @@ import { combineDemoGuides, DEMO_GUIDE_AUTHOR, parseDemoGuides, type DemoGuide }
 import { SHOPS } from './demo-data';
 import { hashPassword } from './password';
 import { slugify } from './util';
+import { allowDemoAddition } from './demo-seed-policy';
+
+export const SOUTH_GUIDE_MARKER = 'demo_guides_20261224_south_v1';
+export const SOUTH_GUIDE_SLUGS = ['mot-ngay-gom-lai-thieu-son-mai-tuong-binh-hiep','mang-thit-doc-kenh-thay-cai','dinh-yen-mot-ngay-xem-det-chieu'] as const;
 
 export async function readDemoGuideFiles(files: string[]) {
   return combineDemoGuides(await Promise.all(files.map(async file => parseDemoGuides(JSON.parse(await readFile(file, 'utf8'))))));
@@ -46,9 +50,11 @@ async function readCover(slug: string): Promise<Buffer> {
 }
 
 /** Add reviewed articles only to a verified seeded demo_4 fixture. Never updates or deletes pre-existing records. */
-export async function seedDemoGuides(guides: DemoGuide[], options: { automatic?: boolean } = {}) {
+export async function seedDemoGuides(guides: DemoGuide[], options: { automatic?: boolean; southRelease?: boolean } = {}) {
   if (process.env.SEED_DEMO_GUIDES === '0') throw new Error('Đã tắt nạp bài mẫu (SEED_DEMO_GUIDES=0).');
   guides = parseDemoGuides(guides);
+  if (options.southRelease && (!options.automatic || guides.length !== SOUTH_GUIDE_SLUGS.length || !SOUTH_GUIDE_SLUGS.every(slug => guides.some(g=>g.slug===slug)))) throw new Error('Bộ bài miền Nam phải gồm đúng ba bài đã duyệt.');
+  if (options.automatic && !allowDemoAddition(process.env, 'SEED_DEMO_GUIDES')) return { inserted: [], skipped: guides.map(g => g.slug) };
   return db.transaction(async tx => {
     // Require existing demo data, so deleting demo premises cannot implicitly republish content.
     const [marker] = await tx.select({ key: settings.key }).from(settings).where(eq(settings.key, 'demo_4'));
@@ -59,7 +65,7 @@ export async function seedDemoGuides(guides: DemoGuide[], options: { automatic?:
     // all inserts, including the no-new-rows case; a failed import leaves no marker.
     // An owner may remove demo posts without subsequent builds restoring them.
     if (options.automatic) {
-      const [first] = await tx.insert(settings).values({ key: 'demo_guides_20261224_v1', value: new Date().toISOString() }).onConflictDoNothing().returning();
+      const [first] = await tx.insert(settings).values({ key: options.southRelease ? SOUTH_GUIDE_MARKER : 'demo_guides_20261224_v1', value: new Date().toISOString() }).onConflictDoNothing().returning();
       if (!first) return { inserted: [], skipped: guides.map(g => g.slug) };
     }
     const slugs = guides.flatMap(g => g.village ? [g.village] : []);

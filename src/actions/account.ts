@@ -43,7 +43,7 @@ export const register = act(async (fd) => {
   }
   await startSession(id);
   redirect(safeNext(fd.get('tiep')));
-});
+}, { guest: true });
 
 export const login = act(async (fd) => {
   const c = contact(str(fd, 'contact', 'số điện thoại hoặc email', { required: true }));
@@ -59,9 +59,19 @@ export const login = act(async (fd) => {
   await clearLimit(key);
   await startSession(u.id);
   redirect(safeNext(fd.get('tiep')));
-});
+}, { guest: true });
 
-export const logout = act(async () => { await endSession(); redirect('/dang-nhap'); });
+export const logout = act(async () => { await endSession(); redirect('/dang-nhap'); }, { guest: true });
+/** Vào xem thử khu quản lý bằng tài khoản chỉ đọc. */
+export const tryPortal = act(async () => {
+  const [u] = await db.select({ id: users.id }).from(users).where(eq(users.guest, true)).limit(1);
+  const [w] = u ? await db.select({ slug: workshops.slug }).from(members).innerJoin(workshops, eq(workshops.id, members.workshopId)).where(eq(members.userId, u.id)).orderBy(workshops.createdAt).limit(1) : [];
+  if (!u || !w) throw new Oops(L('Chưa có xưởng để xem thử. Bạn mở xưởng của mình được luôn.', 'There is no preview workshop right now. You can open your own instead.'));
+  await guard(`thu:${await clientIp()}`, 30, 3600);
+  await startSession(u.id);
+  redirect(`/xuong/${w.slug}`);
+}, { guest: true });
+export const leavePreview = act(async (fd) => { if ((await getSession())?.user.guest) await endSession(); redirect(safeNext(fd.get('to'))); }, { guest: true });
 export const logoutOther = act(async (fd) => {
   const s = await getSession();
   if (!s) throw new Oops(L('Phiên đăng nhập đã hết.', 'Your session has ended.'));
@@ -110,14 +120,14 @@ export const forgot = act(async (fd) => {
     if (u.email && mailReady()) {
       const t = token();
       await db.insert(passwordResets).values({ id: sha(t), userId: u.id, expiresAt: new Date(Date.now() + 3600e3) });
-      await sendMail(u.email, 'Đặt lại mật khẩu CHẠM', `Chào ${u.name},\n\nMở đường dẫn sau trong 1 giờ để đặt mật khẩu mới:\n${await origin()}/dat-lai-mat-khau/${t}\n\nNếu bạn không yêu cầu, hãy bỏ qua email này.`);
+      await sendMail(u.email, 'Đặt lại mật khẩu CHẠM', `Chào ${u.name},\n\nMở đường dẫn sau trong 1 giờ để đặt mật khẩu mới:\n${await origin()}/dat-lai-mat-khau/${t}${safeNext(fd.get('tiep')) === '/' ? '' : `?tiep=${encodeURIComponent(safeNext(fd.get('tiep')))}`}\n\nNếu bạn không yêu cầu, hãy bỏ qua email này.`);
     } else {
       await guard(`forgot-u:${u.id}`, 3, 86400);
       await notify(await admins(), { title: 'Có người quên mật khẩu', body: `${u.name} (${u.phone ?? u.email}) cần đường dẫn đặt lại. Hãy gọi xác minh trước khi gửi.`, href: `/quan-tri/nguoi-dung?q=${encodeURIComponent(u.phone ?? u.email ?? '')}` });
     }
   }
   return { ok: mailReady() && c.email ? L('Nếu email này có tài khoản, đường dẫn đặt lại mật khẩu đang được gửi tới. Kiểm tra cả hộp thư rác.', 'If this email has an account, a reset link is on its way. Check your spam folder too.') : L('Đã ghi nhận. Nếu tài khoản tồn tại, CHẠM sẽ liên hệ xác minh rồi gửi đường dẫn đặt lại mật khẩu.', 'Received. If the account exists, CHẠM will contact you to verify and then send a reset link.') };
-});
+}, { guest: true });
 
 export const resetPassword = act(async (fd) => {
   await guard(`reset:${await clientIp()}`, 20, 3600);
@@ -131,8 +141,8 @@ export const resetPassword = act(async (fd) => {
     return r.userId;
   });
   await startSession(userId);
-  redirect('/kham-pha');
-});
+  redirect('/');
+}, { guest: true });
 
 export const deleteAccount = act(async (fd) => {
   const u = await actUser();
@@ -140,10 +150,10 @@ export const deleteAccount = act(async (fd) => {
   const [me] = await db.select({ h: users.passwordHash }).from(users).where(eq(users.id, u.id));
   if (!(await checkPassword(String(fd.get('password') ?? ''), me.h))) throw new Oops(L('Mật khẩu chưa đúng.', 'That password is not correct.'));
   const [{ n }] = await db.select({ n: count() }).from(workshops).where(eq(workshops.ownerId, u.id));
-  if (n) throw new Oops(L('Bạn đang là chủ một cơ sở. Liên hệ CHẠM để chuyển hoặc đóng cơ sở trước.', 'You own a workshop. Contact CHẠM to transfer or close it first.'));
+  if (n) throw new Oops(L('Bạn đang là chủ một xưởng. Liên hệ CHẠM để chuyển hoặc đóng xưởng trước.', 'You own a workshop. Contact CHẠM to transfer or close it first.'));
   if (u.role === 'admin') throw new Oops('Tài khoản quản trị không tự xóa được.');
   await db.transaction(async (tx) => {
-    // Đơn hàng cần giữ cho đối soát, nên xóa thông tin cá nhân thay vì xóa dòng.
+    // Hành trình món đồ cần giữ nguyên, nên xóa thông tin cá nhân thay vì xóa dòng.
     await tx.update(users).set({ name: 'Tài khoản đã xóa', email: null, phone: null, address: null, province: null, locked: true, passwordHash: 'scrypt$AA==$AA==' }).where(eq(users.id, u.id));
     await tx.update(passports).set({ ownerId: null }).where(eq(passports.ownerId, u.id));
     await tx.delete(members).where(eq(members.userId, u.id));

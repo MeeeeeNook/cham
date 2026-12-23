@@ -18,9 +18,12 @@ export async function POST(req: Request) {
   if (!['same-origin', null].includes(req.headers.get('sec-fetch-site'))) return fail('Yêu cầu không hợp lệ', 403);
   const user = await getUser();
   if (!user) return fail(L('Bạn cần đăng nhập để tải ảnh.', 'Please sign in to upload photos.'), 401);
+  if (user.guest) return fail(L('Bạn đang xem thử nên chưa tải ảnh lên được.', 'You are in preview mode, so uploads are off.'), 403);
   if (Number(req.headers.get('content-length')) > MAX) return fail(L('Ảnh quá lớn.', 'This photo is too large.'), 413);
-  const bytes = Buffer.from(await req.arrayBuffer());
-  if (bytes.length > MAX) return fail(L('Ảnh quá lớn.', 'This photo is too large.'), 413);
+  const parts: Uint8Array[] = []; let size = 0;
+  for (const rd = req.body?.getReader(); rd; ) { const { done, value } = await rd.read(); if (done) break; size += value.length; if (size > MAX) { await rd.cancel(); break; } parts.push(value); }
+  const bytes = Buffer.concat(parts);
+  if (size > MAX) return fail(L('Ảnh quá lớn.', 'This photo is too large.'), 413);
   const mime = kind(bytes);
   if (!mime) return fail(L('Chỉ nhận ảnh JPG, PNG hoặc WebP.', 'Only JPG, PNG or WebP photos.'), 415);
   if (!(await hit(`img:${user.id}`, 150, 3600))) return fail(L('Bạn tải quá nhiều ảnh trong một giờ. Nghỉ chút rồi tiếp tục.', 'Too many photos in an hour. Take a short break.'), 429);

@@ -1,27 +1,35 @@
 import Link from 'next/link';
-import { and, count, eq, gt, gte, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gt, gte, isNotNull, sql } from 'drizzle-orm';
 import { Icon } from '@/components/icon';
 import { ScanChart } from '@/components/scan-chart';
 import { Bar } from '@/components/ui';
-import { db, products, reports, passports, scans, subscriptions, users, workshops } from '@/db';
+import { comments, db, posts, products, reports, passports, scans, subscriptions, users, workshops } from '@/db';
 import { pageAdmin } from '@/lib/auth';
-import { money, num } from '@/lib/format';
+import { ago, money, num, REPORT_REASON } from '@/lib/format';
 import { daysAgo, scansByDay } from '@/lib/stats';
 export const metadata = { title: 'Quản trị' };
+type Job = { what: string; name: string; at: Date; href: string };
 export default async function Page() {
   await pageAdmin();
-  const [[q1], [q2], [q3], [q4]] = await Promise.all([db.select({ n: count() }).from(workshops).where(eq(workshops.status, 'pending')), db.select({ n: count() }).from(products).where(eq(products.status, 'pending')), db.select({ n: count() }).from(subscriptions).where(eq(subscriptions.status, 'pending')), db.select({ n: count() }).from(reports).where(eq(reports.status, 'open'))]);
-  const queue = ([[q1.n, 'cơ sở chờ gọi xác minh', '/quan-tri/co-so?loc=pending', 'store'], [q2.n, 'sản phẩm chờ duyệt và dịch', '/quan-tri/san-pham', 'box'], [q3.n, 'đăng ký gói chờ tiền', '/quan-tri/goi', 'pass'], [q4.n, 'báo cáo cần xem', '/quan-tri/bao-cao', 'warn']] as [number, string, string, string][]).filter(([n]) => n > 0);
-  const now = new Date(), real = eq(workshops.demo, false);
+  const now = new Date(), real = eq(workshops.demo, false), top = 6;
+  const [ws, ed, ps, bs, gs, rs, cs] = await Promise.all([
+    db.select({ id: workshops.id, name: workshops.name, at: workshops.createdAt }).from(workshops).where(eq(workshops.status, 'pending')).orderBy(asc(workshops.createdAt)).limit(top),
+    db.select({ id: workshops.id, name: workshops.name, at: workshops.createdAt }).from(workshops).where(isNotNull(workshops.pending)).limit(top),
+    db.select({ id: products.id, name: products.name, at: products.submittedAt, up: products.updatedAt }).from(products).where(eq(products.status, 'pending')).orderBy(asc(products.submittedAt)).limit(top),
+    db.select({ id: posts.id, name: posts.title, at: posts.updatedAt }).from(posts).where(eq(posts.status, 'pending')).orderBy(asc(posts.updatedAt)).limit(top),
+    db.select({ id: subscriptions.id, name: workshops.name, at: subscriptions.createdAt }).from(subscriptions).innerJoin(workshops, eq(workshops.id, subscriptions.workshopId)).where(eq(subscriptions.status, 'pending')).orderBy(asc(subscriptions.createdAt)).limit(top),
+    db.select({ id: reports.id, name: reports.reason, at: reports.createdAt }).from(reports).where(eq(reports.status, 'open')).orderBy(asc(reports.createdAt)).limit(top),
+    db.select({ id: comments.id, name: comments.body, at: comments.createdAt }).from(comments).where(and(gt(comments.flags, 0), eq(comments.hidden, false))).limit(top)]);
+  const jobs: Job[] = [...ws.map((x) => ({ what: 'Gọi xác minh xưởng', name: x.name, at: x.at, href: `/quan-tri/co-so/${x.id}` })), ...ed.map((x) => ({ what: 'Đọc phần xưởng vừa sửa', name: x.name, at: now, href: `/quan-tri/co-so/${x.id}` })), ...ps.map((x) => ({ what: 'Duyệt sản phẩm', name: x.name, at: x.at ?? x.up, href: `/quan-tri/san-pham/${x.id}` })), ...bs.map((x) => ({ what: 'Duyệt bài viết', name: x.name, at: x.at, href: `/quan-tri/noi-dung/${x.id}` })), ...gs.map((x) => ({ what: 'Xem tiền gói đã vào chưa', name: x.name, at: x.at, href: '/quan-tri/goi' })), ...rs.map((x) => ({ what: 'Xem báo cáo', name: REPORT_REASON[x.name as keyof typeof REPORT_REASON] ?? '', at: x.at, href: '/quan-tri/bao-cao' })), ...cs.map((x) => ({ what: 'Bình luận bị báo xấu', name: x.name.slice(0, 60), at: x.at, href: '/quan-tri/binh-luan' }))].sort((a, b) => +a.at - +b.at);
   const [[u], [w], [p], [s], [sub], days] = await Promise.all([
     db.select({ n: count() }).from(users).where(eq(users.demo, false)), db.select({ n: count() }).from(workshops).where(and(real, eq(workshops.status, 'approved'))),
     db.select({ n: count(), own: count(passports.ownerId) }).from(passports).innerJoin(workshops, and(eq(workshops.id, passports.workshopId), real)),
     db.select({ n: count() }).from(scans).innerJoin(workshops, and(eq(workshops.id, scans.workshopId), real)).where(gte(scans.createdAt, daysAgo(30))),
-    db.select({ n: sql<number>`count(distinct ${subscriptions.workshopId})::int`, t: sql<number>`coalesce(sum(${subscriptions.amount}), 0)::bigint` }).from(subscriptions).innerJoin(workshops, and(eq(workshops.id, subscriptions.workshopId), real)).where(and(eq(subscriptions.status, 'active'), gt(subscriptions.endsAt, now))),
+    db.select({ n: sql<number>`count(distinct ${subscriptions.workshopId})::int`, t: sql<number>`coalesce(sum(${subscriptions.amount}), 0)::bigint` }).from(subscriptions).innerJoin(workshops, and(eq(workshops.id, subscriptions.workshopId), real)).where(and(eq(subscriptions.status, 'active'), eq(subscriptions.gift, false), gt(subscriptions.endsAt, now))),
     scansByDay(30)]);
   const F = ({ v, t }: { v: string; t: string }) => <div className="fig"><b>{v}</b><span>{t}</span></div>;
-  return <main className="page wide"><Bar title="Quản trị"><Link className="btn alt sm" href="/kham-pha">Thoát</Link></Bar><div className="stack l"><section className="stack"><h2>Cần xử lý</h2>{queue.length ? <div className="list">{queue.map(([n, t, h, i]) => <Link key={h} href={h}><span style={{ color: 'var(--cham)' }}><Icon n={i} /></span><span className="grow"><b>{n}</b> {t}</span><Icon n="next" s={20} /></Link>)}</div> : <p className="card">Không còn việc nào đang chờ.</p>}</section>
-    <div className="list"><a href="/quan-tri/so-tay"><span style={{ color: 'var(--cham)' }}><Icon n="order" /></span><span className="grow"><b className="b">Sổ tay vận hành</b><span className="small muted" style={{ display: 'block' }}>PDF, đọc trước khi bắt đầu</span></span><Icon n="next" s={20} /></a><Link href="/quan-tri/danh-ba"><span style={{ color: 'var(--cham)' }}><Icon n="grid" /></span><span className="grow">Danh bạ trang</span><Icon n="next" s={20} /></Link></div>
-    <div className="figs"><F v={num(w.n)} t="cơ sở hoạt động" /><F v={num(sub.n)} t="cơ sở trả phí" /><F v={num(p.n)} t="hộ chiếu đã cấp" /><F v={num(p.own)} t="hộ chiếu có chủ" /><F v={num(s.n)} t="lượt quét 30 ngày" /><F v={num(u.n)} t="tài khoản" /><F v={money(Number(sub.t))} t="tiền gói đang hiệu lực" /></div>
-    <p className="small muted">Các số trên không tính dữ liệu mẫu. Biểu đồ dưới đây có tính.</p><section className="panel"><h2>Lượt quét mỗi ngày</h2><ScanChart data={days} /></section></div></main>;
+  return <main className="page wide"><Bar title="Quản trị"><Link className="btn alt sm" href="/">Về trang chủ</Link></Bar><div className="stack l"><section className="stack"><h2>Cần xử lý</h2>{jobs.length ? <div className="list">{jobs.slice(0, 12).map((j) => <Link key={j.href + j.name} href={j.href}><span className="grow"><b className="b">{j.what}</b><span className="muted" style={{ display: 'block' }}>{j.name}</span></span><span className="small muted">{+j.at === +now ? '' : ago(j.at)}</span><Icon n="next" s={20} /></Link>)}</div> : <p className="card">Không còn việc nào đang chờ.</p>}</section>
+    <div className="list"><a href="/giai-thich-cham.pdf"><span style={{ color: 'var(--cham)' }}><Icon n="order" /></span><span className="grow"><b className="b">Giải thích toàn bộ web</b><span className="small muted" style={{ display: 'block' }}>PDF, đọc trước khi bắt đầu</span></span><Icon n="next" s={20} /></a><Link href="/quan-tri/danh-ba"><span style={{ color: 'var(--cham)' }}><Icon n="grid" /></span><span className="grow">Danh bạ trang</span><Icon n="next" s={20} /></Link></div>
+    <div className="figs"><F v={num(w.n)} t="xưởng hoạt động" /><F v={num(sub.n)} t="xưởng trả phí" /><F v={num(p.n)} t="hộ chiếu đã cấp" /><F v={num(p.own)} t="hộ chiếu có chủ" /><F v={num(s.n)} t="lượt quét 30 ngày" /><F v={num(u.n)} t="tài khoản" /><F v={money(Number(sub.t))} t="tiền gói đang hiệu lực" /></div>
+    <p className="small muted">Các số trên chỉ tính xưởng thật. Biểu đồ dưới đây tính cả dữ liệu minh họa.</p><section className="panel"><h2>Lượt quét mỗi ngày</h2><ScanChart data={days} /></section></div></main>;
 }

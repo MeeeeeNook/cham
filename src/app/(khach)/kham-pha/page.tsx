@@ -1,37 +1,43 @@
 import Link from 'next/link';
-import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
-import { LangSwitch } from '@/components/lang';
-import { Icon, Seal } from '@/components/icon';
-import { Photo, ProductCard } from '@/components/ui';
-import { db, products, villages, workshops } from '@/db';
+import { and, count, desc, eq, inArray, ne, notInArray, sql } from 'drizzle-orm';
+import { Icon } from '@/components/icon';
+import { Sort } from '@/components/site-nav';
+import { Empty, Pager, PostCard } from '@/components/ui';
+import { comments, db, follows, posts, reactions } from '@/db';
 import { getUser } from '@/lib/auth';
+import { isCraft } from '@/lib/format';
 import { getF, meta } from '@/lib/lang';
-import { live } from '@/lib/query';
-
+import { isKind, KINDS, kindName, type PostKind } from '@/lib/posts';
+import { match, one, pageNo, type SP } from '@/lib/query';
+import { postWith, published } from '@/lib/shop';
 export const generateMetadata = meta('Khám phá', 'Explore');
-export default async function Page() {
-  const { t, c, craftName, crafts } = await getF();
-  // Lần đầu mở ứng dụng thì qua màn chào. Người quét tem vào thẳng hộ chiếu, không bị chặn.
-  if (!(await cookies()).has('cham_ob') && !(await getUser())) redirect('/bat-dau');
-  const [u, items, vs, have] = await Promise.all([
-    getUser(),
-    // Món kể quy trình đầy đủ đứng trước.
-    db.query.products.findMany({ where: and(eq(products.status, 'active'), inArray(products.workshopId, live())), orderBy: [sql`jsonb_array_length(${products.steps}) > 0 desc`, desc(products.createdAt)], limit: 13, with: { images: { orderBy: (i, { asc }) => asc(i.position), limit: 1 }, workshop: { with: { village: true } }, artisan: true } }),
-    db.query.villages.findMany({ orderBy: villages.name, limit: 40, with: { workshops: { where: eq(workshops.status, 'approved'), columns: { id: true } } } }),
-    db.selectDistinct({ k: products.craft }).from(products).where(and(eq(products.status, 'active'), inArray(products.workshopId, live()))),
+const N = 12;
+const SUB: Record<PostKind, [string, string]> = {
+  story: ['Người thật, việc thật ở các xưởng.', 'Real people and real work from the workshops.'], guide: ['Cách phân biệt, chọn và hiểu một món đồ thủ công.', 'How to tell, choose and understand handmade pieces.'],
+  tutorial: ['Làm thử ở nhà, đồ nghề đơn giản.', 'Things to make at home with simple tools.'], travel: ['Đi làng nghề thế nào, xem gì, mua gì cho đúng.', 'How to visit craft villages, what to see and what to buy.'],
+  tips: ['Giữ gìn, sửa chữa, gói quà. Đọc trong hai phút.', 'Care, repair and gift wrapping, in two minutes.'], community: ['Hỏi nhau, khoe món đồ nhà mình, kể chuyện.', 'Ask each other, share your pieces, tell their stories.'],
+};
+export default async function Page({ searchParams }: { searchParams: SP }) {
+  const f = await getF(), { t, craftName } = f, s = await searchParams, loai = one(s.loai), nghe = one(s.nghe), xep = one(s.xep), q = one(s.q).normalize('NFC').trim().slice(0, 80), tu = one(s.tu).trim().slice(0, 40), page = pageNo(one(s.trang));
+  const kind = isKind(loai) ? loai : null, where = and(published, kind ? eq(posts.kind, kind) : undefined, isCraft(nghe) ? eq(posts.craft, nghe) : undefined, tu ? sql`exists (select 1 from jsonb_array_elements_text(${posts.tags}) x where lower(x) = ${tu.toLowerCase()})` : undefined, q ? match(q, [posts.title, posts.titleEn, posts.excerpt, posts.excerptEn, posts.body, posts.bodyEn]) : undefined);
+  const heat = sql`(select count(*) from ${reactions} where ${reactions.postId} = ${posts.id}) * 3 + (select count(*) from ${comments} where ${comments.postId} = ${posts.id}) * 4 + ${posts.views}`;
+  const plain = !kind && !nghe && !xep && !q && !tu && page === 1, u = plain ? await getUser() : null;
+  const tops = plain ? await db.query.posts.findMany({ where: published, orderBy: [desc(posts.featured), desc(posts.publishedAt)], limit: 5, with: postWith }) : [], seen = tops.map((p) => p.id);
+  const [ks, cs, list, tags, mine, per] = await Promise.all([
+    db.select({ k: posts.kind, n: count() }).from(posts).where(published).groupBy(posts.kind),
+    db.selectDistinct({ k: posts.craft }).from(posts).where(and(published, ne(posts.craft, ''), kind ? eq(posts.kind, kind) : undefined)),
+    db.query.posts.findMany({ where, orderBy: xep === 'hay' ? [desc(heat), desc(posts.publishedAt)] : [desc(posts.publishedAt)], limit: N + 1, offset: (page - 1) * N, with: postWith }),
+    db.execute<{ t: string; n: number }>(sql`select lower(x) as t, count(*)::int as n from ${posts}, jsonb_array_elements_text(${posts.tags}) x where ${published} group by 1 order by 2 desc, 1 limit 14`).then((r) => r.rows),
+    u ? db.query.posts.findMany({ where: and(published, inArray(posts.workshopId, db.select({ id: follows.workshopId }).from(follows).where(eq(follows.userId, u.id)))), orderBy: desc(posts.publishedAt), limit: 3, with: postWith }) : [],
+    plain ? Promise.all((Object.keys(KINDS) as PostKind[]).map((k) => db.query.posts.findMany({ where: and(published, eq(posts.kind, k), seen.length ? notInArray(posts.id, seen) : undefined), orderBy: desc(posts.publishedAt), limit: 4, with: postWith }).then((r) => [k, r] as const))) : [],
   ]);
-  const [lead, ...rest] = items, on = vs.filter((v) => v.workshops.length).slice(0, 6), ks = have.map((h) => h.k);
-  return <main className="page wide stack l">
-    <div className="row" style={{ paddingTop: 'calc(var(--sat) + 12px)' }}><Link href="/" className="logo"><Seal />CHẠM</Link><span className="grow" /><LangSwitch />{u ? <Link className="ic" href="/thong-bao" aria-label={t('Thông báo', 'Notifications')}><Icon n="bell" /></Link> : <Link className="btn sm" href="/dang-nhap">{t('Đăng nhập', 'Sign in')}</Link>}</div>
-    <div className="stack"><h1>{t('Đồ thủ công và người làm ra chúng', 'Handmade pieces and their makers')}</h1>
-      <form action="/tim" role="search" className="inwrap"><input className="in" type="search" name="q" placeholder={t('Tìm bình gốm, khăn lụa, tên xưởng', 'Search vases, silk scarves, workshops')} aria-label={t('Tìm', 'Search')} enterKeyHint="search" style={{ paddingRight: 52 }} /><button className="ic" aria-label={t('Tìm', 'Search')}><Icon n="search" s={22} /></button></form>
-      {ks.length > 1 && <nav aria-label={t('Theo nghề', 'By craft')}><div className="chips">{Object.entries(crafts).filter(([k]) => ks.includes(k)).map(([k, v]) => <Link key={k} className="chip" href={`/tim?nghe=${k}`}>{v}</Link>)}</div></nav>}</div>
-    {lead ? <><Link className="lead1" href={`/san-pham/${lead.id}`}><span className="im"><Photo id={lead.images[0]?.imageId} craft={lead.craft} alt="" eager /></span><span className="tx"><h2>{c(lead.name, lead.nameEn)}</h2><span>{c(lead.summary, lead.summaryEn)}</span><span className="muted">{[lead.artisan?.name, lead.workshop.name, lead.workshop.village?.name].filter(Boolean).join(', ')}{lead.workshop.demo ? t(' (mẫu)', ' (sample)') : ''}</span><span className="btn alt">{lead.steps.length ? t(`Xem ${lead.steps.length} công đoạn làm ra nó`, `See the ${lead.steps.length} steps behind it`) : t('Xem chi tiết', 'See details')}</span></span></Link>
-      {rest.length > 0 && <section className="stack"><div className="between"><h2>{t('Mới đăng', 'Recently added')}</h2><Link className="link small" href="/tim">{t('Xem tất cả', 'See all')}</Link></div><div className="grid">{rest.map((p) => <ProductCard key={p.id} p={p} />)}</div></section>}</>
-      : <div className="card stack"><p>{t('Chưa có sản phẩm nào được đăng. Nếu bạn làm nghề, hãy là cơ sở đầu tiên.', 'Nothing here yet. If you make crafts, be the first workshop.')}</p><Link className="btn" href="/xuong">{t('Mở cơ sở trên CHẠM', 'Open a workshop on CHẠM')}</Link></div>}
-    {on.length > 0 && <section className="stack"><div className="between"><h2>{t('Làng nghề đang có mặt', 'Villages on CHẠM')}</h2><Link className="link small" href="/lang-nghe">{t('Xem tất cả', 'See all')}</Link></div><div className="list cols">{on.map((v) => <Link key={v.id} href={`/lang-nghe/${v.slug}`}><span className="grow"><b className="b">{v.name}</b><span className="small muted" style={{ display: 'block' }}>{craftName(v.craft)}, {v.province}</span></span><Icon n="next" s={20} /></Link>)}</div></section>}
-    <section className="card stack"><h2>{t('Thấy một món mà không có tem?', 'Found a piece with no tag?')}</h2><p className="muted">{t('Chụp món đồ, AI gợi ý đó là gì và nên hỏi người bán điều gì.', 'Take a photo. The AI suggests what it is and what to ask the seller.')}</p><Link className="btn alt" style={{ justifySelf: 'start' }} href="/nhan-dien"><Icon n="camera" s={22} />{t('Nhận diện bằng ảnh', 'Identify by photo')}</Link></section>
-  </main>;
+  const have = (Object.keys(KINDS) as PostKind[]).filter((k) => ks.some((x) => x.k === k)), to = (o: Record<string, string>) => { const u = new URLSearchParams(Object.entries({ loai, nghe, xep, q, tu, ...o }).filter(([, v]) => v)); return `/kham-pha${u.size ? `?${u}` : ''}`; };
+  return <main className="wrap" style={{ paddingBottom: 40 }}><div className="head"><div className="sh"><h1>{kind ? kindName(f, kind) : t('Khám phá', 'Explore')}</h1><Link className="btn" style={{ color: '#fff' }} href="/viet/moi">{t('Viết bài', 'Write a post')}</Link></div><p>{kind ? t(...SUB[kind]) : t('Chuyện nghề, cẩm nang, hướng dẫn tự làm, đường đi làng nghề và góc hỏi đáp của cộng đồng.', 'Craft stories, guides, tutorials, village travel and a corner for the community.')}</p></div>
+    <form action="/kham-pha" role="search" className="inwrap" style={{ maxWidth: 520, marginBottom: 14 }}>{kind && <input type="hidden" name="loai" value={kind} />}<input className="in" type="search" name="q" defaultValue={q} placeholder={t('Tìm bài: cách rửa sơn mài, đi Bát Tràng…', 'Search: washing lacquer, getting to Bát Tràng…')} aria-label={t('Tìm bài viết', 'Search articles')} style={{ paddingRight: 48 }} /><button className="ic" aria-label={t('Tìm', 'Search')}><Icon n="search" s={20} /></button></form>
+    <nav className="kinds" aria-label={t('Loại bài', 'Types')}><Link href="/kham-pha" aria-current={!kind ? 'page' : undefined}>{t('Tất cả', 'All')}</Link>{have.map((k) => <Link key={k} href={`/kham-pha?loai=${k}`} aria-current={k === kind ? 'page' : undefined}>{kindName(f, k)}</Link>)}<Link href="/kham-pha/lich">{t('Lịch làng nghề', 'Craft calendar')}</Link></nav>{(tu || q) && <p className="small" style={{ paddingTop: 14 }}>{tu ? t(`Bài có từ khóa “${tu}”.`, `Articles tagged “${tu}”.`) : t(`Bài khớp với “${q}”.`, `Articles matching “${q}”.`)} <Link className="link" href={to({ q: '', tu: '', trang: '' })}>{t('Bỏ tìm', 'Clear')}</Link></p>}
+    {plain && tops.length ? <><section className="sec" style={{ paddingTop: 26 }}><div className="khub"><PostCard p={tops[0]} look="big" /><div className="stack" style={{ gap: 18, alignContent: 'start' }}>{tops.slice(1).map((p) => <PostCard key={p.id} p={p} look="row1" />)}</div></div></section>
+      {mine.length > 0 && <section className="sec" style={{ borderTop: '1px solid var(--line)' }}><h2 style={{ marginBottom: 18 }}>{t('Mới từ xưởng bạn theo dõi', 'From workshops you follow')}</h2><div className="agrid">{mine.map((p) => <PostCard key={p.id} p={p} />)}</div></section>}
+      {per.filter(([, r]) => r.length).map(([k, r]) => <section key={k} className="sec" style={{ borderTop: '1px solid var(--line)' }}><div className="sh" style={{ marginBottom: 18 }}><div><h2>{kindName(f, k)}</h2><p>{t(...SUB[k])}</p></div><Link href={`/kham-pha?loai=${k}`}>{t('Xem tất cả', 'See all')}</Link></div>{k === 'community' || k === 'tips' ? <div className="agrid duo2">{r.map((p) => <PostCard key={p.id} p={p} look="row1" />)}</div> : k === 'travel' && r.length > 2 ? <div className="trv">{r.slice(0, 4).map((p) => <PostCard key={p.id} p={p} />)}</div> : <div className={`agrid ${r.length === 4 ? 'four' : r.length === 2 ? 'duo2' : ''}`}>{r.map((p) => <PostCard key={p.id} p={p} />)}</div>}</section>)}{tags.length > 0 && <section className="sec" style={{ borderTop: '1px solid var(--line)' }}><h2 style={{ marginBottom: 14 }}>{t('Từ khóa', 'Topics')}</h2><p className="tags">{tags.map((x) => <Link key={x.t} href={`/kham-pha?tu=${encodeURIComponent(x.t)}`}>#{x.t.replace(/\s+/g, '')}</Link>)}</p></section>}</>
+      : <section style={{ paddingTop: 20 }} className="stack"><div className="bar2"><div className="chips" style={{ margin: 0, padding: 0 }}><Link className="chip" href={to({ nghe: '', trang: '' })} aria-current={!nghe ? 'true' : undefined}>{t('Mọi nghề', 'All crafts')}</Link>{cs.map((x) => <Link key={x.k} className="chip" href={to({ nghe: x.k, trang: '' })} aria-current={x.k === nghe ? 'true' : undefined}>{craftName(x.k)}</Link>)}</div><Sort name="xep" value={xep} label={t('Sắp xếp', 'Sort')} options={[['', t('Mới nhất', 'Newest')], ['hay', t('Được quan tâm', 'Most popular')]]} /></div>
+        {list.length ? <div className="agrid" style={{ paddingTop: 8 }}>{list.slice(0, N).map((p) => <PostCard key={p.id} p={p} />)}</div> : <Empty title={q || tu ? t('Không có bài nào khớp', 'No matching articles') : t('Chưa có bài nào', 'Nothing here yet')} text={q || tu ? t('Thử từ ngắn hơn, hoặc viết câu hỏi của bạn để mọi người trả lời.', 'Try a shorter word, or write a post with your question.') : t('Bạn viết bài đầu tiên nhé?', 'Would you like to write the first one?')}><Link className="btn" href="/viet/moi">{t('Viết bài', 'Write a post')}</Link></Empty>}<Pager page={page} more={list.length > N} href={(p) => to({ trang: String(p) })} /></section>}</main>;
 }

@@ -12,7 +12,7 @@ export function slugify(s: string) {
   return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'co-so';
 }
 
-const EN: Record<string, string> = { 'họ tên': 'your name', 'số điện thoại hoặc email': 'a phone number or email', 'số điện thoại': 'the phone number', 'tên người nhận': 'the recipient name', 'địa chỉ': 'the address', 'tỉnh thành': 'the province', 'lời nhắn': 'the message', 'mã sở hữu': 'the ownership code', 'mã hộ chiếu': 'the passport number', 'mô tả': 'the description', 'nhận xét': 'the review', 'số sao': 'a star rating', 'số lượng': 'the quantity', 'liên hệ': 'the contact' };
+const EN: Record<string, string> = { 'họ tên': 'your name', 'số điện thoại hoặc email': 'a phone number or email', 'số điện thoại': 'the phone number', 'tên người nhận': 'the recipient name', 'địa chỉ': 'the address', 'tỉnh thành': 'the province', 'lời nhắn': 'the message', 'mã sở hữu': 'the claim code', 'mã hộ chiếu': 'the passport number', 'mô tả': 'the description', 'nhận xét': 'the review', 'số sao': 'a star rating', 'số lượng': 'the quantity', 'liên hệ': 'the contact', 'ngày đến': 'a date for your visit', 'số người': 'the number of people', 'nội dung': 'your message', 'tiêu đề': 'a title', 'câu trả lời': 'your answer', 'bình luận': 'a comment', 'tên xưởng': 'the workshop name', 'tên sản phẩm': 'the product name', 'chất liệu': 'the materials', 'tên nghệ nhân': 'the maker’s name', 'lý do': 'a reason', 'năm sinh': 'the year of birth', 'năm mở xưởng': 'the opening year' };
 const en = (l: string) => EN[l] ?? 'this field';
 
 export class Oops extends Error {} // lỗi nói được với người dùng
@@ -29,7 +29,17 @@ export function int(fd: FormData, key: string, label: string, { max = 2_000_000_
   const raw = String(fd.get(key) ?? '').replace(/[.\s,₫đ]/g, '');
   if (!raw) { if (required) throw new Oops(L(`Bạn chưa nhập ${label}.`, `Please enter ${en(label)}.`)); return null; }
   const n = Number(raw);
-  if (!Number.isInteger(n) || n < min || n > max) throw new Oops(L(`Phần ${label} phải là số từ ${min.toLocaleString('vi-VN')} đến ${max.toLocaleString('vi-VN')}.`, `Please enter a number from ${min} to ${max} for ${en(label)}.`));
+  if (!Number.isInteger(n) || n < min || n > max) { const f = (x: number) => (label.startsWith('năm') ? String(x) : x.toLocaleString('vi-VN')); throw new Oops(max >= 2_000_000_000 ? L(`Phần ${label} phải là số từ ${f(min)} trở lên.`, `Please enter a number of ${min} or more for ${en(label)}.`) : L(`Phần ${label} phải là số từ ${f(min)} đến ${f(max)}.`, `Please enter a number from ${min} to ${max} for ${en(label)}.`)); }
+  return n;
+}
+/** Năm: nhận cả "500 TCN", "trước Công nguyên 500", số âm. Trả số âm cho năm trước Công nguyên. */
+export function year(fd: FormData, key: string, label: string, { min = -5000, max = new Date().getFullYear() } = {}) {
+  const raw = String(fd.get(key) ?? '').trim();
+  if (!raw) return null;
+  const bc = /tcn|trước công nguyên|\bbc(e)?\b|^-/i.test(raw), n = Number(raw.replace(/(\d)[.,](\d{3})\b/g, '$1$2').match(/\d+/)?.[0] ?? NaN) * (bc ? -1 : 1);
+  if (/thế kỷ|thế kỉ|century/i.test(raw)) throw new Oops(L(`Phần ${label} cần một năm cụ thể, ước chừng cũng được, ví dụ 1650. Muốn ghi theo thế kỷ thì viết ở ô Nghề có từ khi nào.`, `Please give a year for ${en(label)}, even a rough one such as 1650. Centuries go in “Craft dates from”.`));
+  if (!bc && n > 0 && n < 100) throw new Oops(L(`Phần ${label} cần đủ bốn số, ví dụ 1987. Trước Công nguyên thì ghi 500 TCN.`, `Please write all four digits for ${en(label)}, such as 1987. For BC write 500 BC.`));
+  if (!Number.isInteger(n) || n === 0 || n < min || n > max) throw new Oops(L(`Phần ${label} cần là một năm, ví dụ 1987 hoặc 500 TCN.`, `Please enter a year, such as 1987 or 500 BC, for ${en(label)}.`));
   return n;
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

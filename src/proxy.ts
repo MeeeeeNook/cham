@@ -19,4 +19,4 @@ export function proxy(req: NextRequest) {
   }
   return NextResponse.next();
 }
-export const config = { matcher: ['/((?!_next|chua-san-sang|gioi-thieu|cham-|mau/|icon|apple-icon|manifest|.*\\.(?:png|jpg|mp4|html|ico|svg)$).*)'] };
+export const config = { matcher: ['/((?!_next|chua-san-sang|cham-|mau/|icon|apple-icon|manifest|.*\\.(?:png|jpg|mp4|html|ico|svg|pdf)$).*)'] };

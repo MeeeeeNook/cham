@@ -1,49 +1,60 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { eq } from 'drizzle-orm';
-import '@/app/(web)/web.css';
+import { and, count, desc, eq } from 'drizzle-orm';
+import '../site.css';
+import './web.css';
 import { logout } from '@/actions/account';
 import { ActButton } from '@/components/client';
-import { Icon, Seal, Weave } from '@/components/icon';
-import { LangProvider } from '@/components/lang';
+import { Icon } from '@/components/icon';
 import { PlanCalc } from '@/components/plan-calc';
+import { hasDemo, Site } from '@/components/site';
 import { TagMaker } from '@/components/tag-maker';
+import { Tour } from '@/components/tour';
+import { TryPortal } from '@/components/try-portal';
 import { Qr, statusKind } from '@/components/ui';
-import { WebFoot, WebTop } from '@/components/web';
-import { db, members, workshops } from '@/db';
+import { db, members, products, workshops } from '@/db';
 import { getUser } from '@/lib/auth';
 import { WORKSHOP_STATUS } from '@/lib/format';
+import { getF, meta } from '@/lib/lang';
+import { siteUrl } from '@/lib/passport';
 import { one, type SP } from '@/lib/query';
-
-export const metadata = { title: { absolute: 'CHẠM cho chủ cơ sở' }, description: 'Tem QR và NFC cho hàng thủ công. Chụp ảnh, kể vài câu, in tem. 10 món đầu miễn phí.' };
-/** Chưa có cơ sở thì đây là trang giới thiệu. Có rồi thì vào thẳng bảng điều khiển. */
+export const generateMetadata = meta('Cho nhà bán', 'For workshops');
+/** Chưa có xưởng thì đây là trang giới thiệu. Có rồi thì vào thẳng khu quản lý. */
 export default async function Page({ searchParams }: { searchParams: SP }) {
-  const u = await getUser();
-  const ws = u ? await db.select({ slug: workshops.slug, name: workshops.name, status: workshops.status, role: members.role }).from(members).innerJoin(workshops, eq(workshops.id, members.workshopId)).where(eq(members.userId, u.id)) : [];
-  if (ws.length === 1 && !one((await searchParams).ds)) redirect(`/xuong/${ws[0].slug}`);
-  if (ws.length) return <LangProvider lang="vi"><main className="page bare" lang="vi"><div className="row" style={{ padding: 'calc(var(--sat) + 12px) 0 14px' }}><Link href="/xuong" className="logo grow"><Seal />CHẠM</Link><Link className="btn alt sm" href="/kham-pha">Mở ứng dụng</Link></div>
-    <div className="stack l"><section className="stack"><h1>Chọn cơ sở</h1><div className="list">{ws.map((w) => <Link key={w.slug} href={`/xuong/${w.slug}`}><span style={{ color: 'var(--cham)' }}><Icon n="store" /></span><span className="grow"><b className="b">{w.name}</b><span className="small muted" style={{ display: 'block' }}>{w.role === 'owner' ? 'Chủ cơ sở' : 'Thành viên'}</span></span><span className={`tag ${statusKind(w.status)}`}>{WORKSHOP_STATUS[w.status]}</span></Link>)}</div><Link className="btn alt" href="/xuong/mo">Mở cơ sở khác</Link></section>
-      <div className="stack s" style={{ justifyItems: 'center' }}><p className="small muted">Đang đăng nhập: {u!.name}</p><ActButton action={logout} hidden={{}} className="btn alt sm">Đăng xuất</ActButton></div></div></main></LangProvider>;
+  const { t, T } = await getF(), u = await getUser(), all = one((await searchParams).ds);
+  const ws = u && !u.guest ? await db.select({ slug: workshops.slug, name: workshops.name, status: workshops.status, role: members.role }).from(members).innerJoin(workshops, eq(workshops.id, members.workshopId)).where(eq(members.userId, u.id)) : [];
+  if (ws.length === 1 && !all) redirect(`/xuong/${ws[0].slug}`);
+  if (ws.length) return <Site><main className="wrap" style={{ maxWidth: 680, paddingBottom: 48 }}><div className="head"><h1>{t('Xưởng của tôi', 'My workshops')}</h1></div><div className="stack l"><div className="list">{ws.map((w) => <Link key={w.slug} href={`/xuong/${w.slug}`}><span style={{ color: 'var(--cham)' }}><Icon n="store" /></span><span className="grow"><b className="b">{w.name}</b><span className="small muted" style={{ display: 'block' }}>{w.role === 'owner' ? t('Chủ xưởng', 'Owner') : t('Thành viên', 'Member')}</span></span><span className={`tag ${statusKind(w.status)}`}>{T(WORKSHOP_STATUS[w.status])}</span></Link>)}</div><div className="acts"><Link className="btn alt" href="/xuong/mo">{t('Mở xưởng khác', 'Open another workshop')}</Link><ActButton action={logout} hidden={{}} className="btn alt">{t('Đăng xuất', 'Sign out')}</ActButton></div></div></main></Site>;
+  const [demo, [w], [p], base] = await Promise.all([hasDemo(), db.select({ slug: workshops.slug, n: count(products.id) }).from(workshops).leftJoin(products, and(eq(products.workshopId, workshops.id), eq(products.status, 'active'))).where(eq(workshops.status, 'approved')).groupBy(workshops.id).orderBy(desc(count(products.id)), workshops.createdAt).limit(1), db.select({ slug: products.slug }).from(products).innerJoin(workshops, eq(workshops.id, products.workshopId)).where(and(eq(products.status, 'active'), eq(workshops.status, 'approved'))).orderBy(products.createdAt).limit(1), siteUrl()]);
+  const go = u && !u.guest ? '/xuong/mo' : '/dang-ky?tiep=/xuong/mo';
   const faq: [string, string][] = [
-    ['Tôi không rành điện thoại thì sao?', 'Anh chị chụp ảnh và nói, máy tự ghi thành chữ. Có thể mời con cháu vào làm cùng, họ nhập sản phẩm và in tem được nhưng không đổi được tài khoản ngân hàng của xưởng.'],
-    ['Hàng tôi bán ngoài chợ, bán trên Shopee có dán được không?', 'Được. Tem đi theo món đồ, bán ở đâu cũng quét được. CHẠM không can thiệp vào việc bán hàng của xưởng.'],
-    ['Tem QR bị người ta chụp lại dán lên hàng nhái thì sao?', 'Tem QR có thể bị chụp, nên khi một mã bị quét ở quá nhiều nơi, CHẠM báo cho xưởng để thu hồi mã đó. Món giá cao nên dùng tem NFC, loại này không chép được.'],
-    ['Hết hạn gói thì tem đã dán có mất không?', 'Không. Hộ chiếu đã cấp vẫn mở được. Hết hạn chỉ là chưa cấp thêm tem mới.'],
-    ['Có bắt buộc phải làm theo quy định không?', 'Nghị định 372/2026 về truy xuất nguồn gốc có hiệu lực từ 01/01/2027, bắt buộc với nhóm hàng rủi ro cao. Phần lớn đồ thủ công chưa bị buộc ngay. Xưởng bán sang châu Âu nên chuẩn bị sớm, vì EU đang soạn quy định hộ chiếu sản phẩm cho hàng dệt và nội thất.'],
-    ['CHẠM có thu thêm khoản nào không?', 'Tem QR tự in thì không. Muốn CHẠM in sẵn loại vỡ khi bóc thì từ 1.500 đ một tem, chip NFC từ 8.000 đ. CHẠM không thu phần trăm trên tiền bán hàng.'],
-  ];  const go = u ? '/xuong/mo' : '/dang-ky?tiep=/xuong/mo';
-  return <LangProvider lang="vi"><div className="w x" lang="vi">
-    <div className="dark x-hero"><Weave id="x1" /><WebTop at="xuong" /><div className="w-in g"><div className="left"><h1>Dán tem lên, khách biết ngay hàng của xưởng mình</h1><p className="lead">Mỗi món một tem riêng. Khách đưa điện thoại vào là thấy tên xưởng, người làm và cách làm.</p>
-      <div className="w-acts"><Link className="btn" href={go}>Đăng ký, 10 món đầu miễn phí</Link><a className="btn ghost" href="#gia">Tính giá</a></div></div><TagMaker qr={<Qr text="https://cham-beta-steel.vercel.app/kham-pha" size={92} label="" />} /></div></div><main>
-    <section className="sec white"><div className="w-in"><h2>Từ xưởng tới tay khách, bốn việc</h2><ol className="four">
-      <li><h3>Chụp ảnh, kể vài câu</h3><p>Món này làm bằng gì, làm thế nào, ai làm. Ngại gõ thì bấm micro rồi nói.</p></li>
-      <li><h3>CHẠM xem lại và dịch</h3><p>Chúng tôi gọi xác minh xưởng, đọc lại nội dung, làm thêm bản tiếng Anh.</p></li>
-      <li><h3>Chọn số lượng, in tem</h3><p>Làm 20 chiếc bình thì ra 20 mã khác nhau, xếp sẵn trên khổ A4.</p></li>
-      <li><h3>Dán lên rồi bán như mọi khi</h3><p>Ở chợ, ở cửa hàng hay trên mạng đều được.</p></li></ol></div></section>
-    <section className="sec board"><div className="w-in"><div className="bh"><h2>Bán rồi vẫn biết hàng mình đi đâu</h2><p>Mở máy tính là thấy hôm nay có bao nhiêu người quét tem, ở tỉnh nào, món nào được hỏi nhiều. Trên điện thoại cũng xem được.</p></div><img className="shotpc" src="/web/bang-dieu-khien.jpg" width={1600} height={1000} loading="lazy" alt="Bảng điều khiển của xưởng: lượt quét theo ngày, nơi khách quét, danh sách sản phẩm" />
-      <dl className="three"><div><dt>Được báo khi tem bị chép</dt><dd>Một mã mà quét ở bốn năm nơi trong một tuần là có chuyện. Xưởng khóa mã đó, ai quét sau sẽ thấy cảnh báo.</dd></div><div><dt>Khách nước ngoài tự đọc được</dt><dd>Họ quét tem là thấy bản tiếng Anh, khỏi phải đứng giải thích.</dd></div><div><dt>Tên người làm được giữ lại</dt><dd>Món đồ tặng qua tay mấy người, hộ chiếu vẫn ghi ai làm ra nó.</dd></div></dl></div></section>
-    <section className="sec white" id="gia"><div className="w-in"><h2>Tính thử cho xưởng mình</h2><PlanCalc /></div></section>
-    <section className="sec"><div className="w-in"><h2>Anh chị hay hỏi</h2><div className="faqw">{faq.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></div></section>
-    <section className="dark"><Weave id="x2" /><div className="sec w-in"><h2>Làm thử 10 món trước đã</h2><p className="lead">Dán lên, đưa khách quét, thấy được việc rồi hẵng tính chuyện trả tiền.</p><div className="w-acts"><Link className="btn wh" href={go}>Đăng ký cơ sở</Link></div></div></section>
-  </main><WebFoot /></div></LangProvider>;
+    [t('Tôi không rành máy tính thì sao?', 'I am not good with computers.'), t('Anh chị chụp ảnh và nói, máy tự ghi thành chữ. Có thể mời con cháu hay người quen vào làm cùng: họ nhập sản phẩm, in tem và trả lời khách được, nhưng không đổi được hồ sơ xưởng hay gói cước.', 'Take a photo and speak; the page turns it into text. You can also invite a relative to add products, print tags and answer customers. They cannot change your profile or plan.')],
+    [t('Tiếng Anh thì ai viết?', 'Who writes the English?'), t('Xưởng viết. Có nút dịch giúp cho từng ô, anh chị đọc lại hoặc nhờ người quen xem qua. CHẠM chỉ kiểm tra trước khi đăng, vì không ai kể chuyện xưởng mình đúng bằng mình.', 'You do. A button translates each field, then you or someone you trust reads it over. We only review before it goes live, because nobody tells your story as well as you do.')],
+    [t('Hàng tôi bán ngoài chợ, bán trên Shopee có dán được không?', 'I sell at the market and on Shopee. Can I still use tags?'), t('Được. Tem đi theo món đồ, bán ở đâu cũng quét được. CHẠM không can thiệp vào việc bán hàng của xưởng.', 'Yes. The tag goes with the piece and works wherever you sell. We do not interfere with your sales.')],
+    [t('Tem QR bị người ta chụp lại dán lên hàng nhái thì sao?', 'What if someone copies my QR tag onto a fake?'), t('Tem QR có thể bị chụp, nên khi một mã bị quét ở quá nhiều nơi, CHẠM báo cho xưởng để thu hồi mã đó. Món giá cao nên dùng tem NFC, mỗi lần chạm ra một mã mới nên chép lại đường dẫn cũng vô ích.', 'QR codes can be photographed, so when one is scanned in too many places we alert you and you can recall it. For valuable pieces use an NFC tag: every tap gives a new code, so a copied link does not work.')],
+    [t('Khách làm mất mã sở hữu rồi gọi cho tôi?', 'A buyer lost the claim code and calls me?'), t('Khách gửi yêu cầu kèm ảnh trên trang món đồ. Xưởng mở mục Khách hỏi, đối chiếu sổ bán rồi bấm đồng ý, món đồ tự đứng tên họ.', 'They send a request with a photo from the page of the piece. Open Messages, check your sales records and approve. The piece goes into their name.')],
+    [t('Hết hạn gói thì tem đã dán có mất không?', 'Do my tags stop working when the plan ends?'), t('Không. Hộ chiếu đã cấp vẫn mở được. Hết hạn chỉ là chưa cấp thêm tem mới.', 'No. Passports already issued stay open. You just cannot issue new ones.')],
+    [t('Có bắt buộc phải làm theo quy định không?', 'Is this required by law?'), t('Nghị định 372/2026 về truy xuất nguồn gốc có hiệu lực từ 01/01/2027, bắt buộc với nhóm hàng rủi ro cao. Phần lớn đồ thủ công chưa bị buộc ngay. Xưởng bán sang châu Âu nên chuẩn bị sớm, vì EU đã có khung quy định hộ chiếu sản phẩm số (Quy định 2024/1781), hàng dệt và nội thất nằm trong nhóm được xem xét trước.', 'Vietnam’s Decree 372/2026 on traceability takes effect on 1 January 2027 and is mandatory for high-risk goods. Most handicrafts are not covered yet. If you export to Europe, prepare early: the EU already has a framework for digital product passports (Regulation 2024/1781), with textiles and furniture among the first groups under review.')],
+    [t('CHẠM có thu thêm khoản nào không?', 'Are there other fees?'), t('Tem QR tự in thì không. Muốn CHẠM in sẵn loại vỡ khi bóc thì từ 1.500 đ một tem, chip NFC từ 8.000 đ. CHẠM không thu phần trăm trên tiền bán hàng.', 'Not if you print your own QR tags. Tamper-evident tags printed by us start at VND 1,500 each and NFC chips at VND 8,000. We take no percentage of your sales.')],
+  ];
+  return <Site><div className="w x">
+    <section className="x-hero"><div className="wrap g"><div className="left"><h1 className="disp">{t('Dán tem lên, khách biết ngay hàng của xưởng mình', 'One tag, and buyers know the piece is yours')}</h1><p className="lead">{t('Mỗi món một tem riêng. Khách đưa điện thoại vào là thấy tên xưởng, người làm, cách làm, bằng tiếng Việt và tiếng Anh.', 'Every piece gets its own tag. A phone shows the workshop, the maker and how it was made, in Vietnamese and English.')}</p>
+      <div className="acts"><Link className="btn wh" href={go}>{t('Mở xưởng, 10 món đầu miễn phí', 'Open a workshop, first 10 free')}</Link>{demo && <TryPortal className="btn ghost" />}</div>{demo && <p className="small" style={{ marginTop: 14, color: '#b9c5e6' }}>{t('Xem thử không cần đăng ký.', 'No sign-up needed to look around.')}</p>}</div><TagMaker qr={<Qr text={`${base}/tem-mau`} size={92} label="" />} /></div></section>
+    <section className="sec"><div className="wrap"><div className="sh"><div><h2>{t('Xưởng mình trên CHẠM trông thế này', 'What your workshop looks like on CHẠM')}</h2><p>{t('Bấm từng mục để xem. Đây là màn hình đang chạy, không phải hình vẽ.', 'Choose one to see it. These are live screens, not mock-ups.')}</p></div></div>
+      <Tour items={[
+        { k: 'a', img: '/web/nha-ban.jpg', tab: t('Trang riêng của xưởng', 'Your own page'), text: t('Lịch sử, người làm, hình ảnh, giờ mở cửa, bài viết.', 'History, makers, photos, hours and posts.'), ...(w ? { href: `/nha-ban/${w.slug}`, link: t('Mở trang này', 'Open this page') } : {}) },
+        { k: 'b', img: '/web/san-pham.jpg', tab: t('Trang cho từng sản phẩm', 'A page for every product'), text: t('Nguồn gốc, ý nghĩa hoa văn, từng công đoạn có ảnh.', 'Origin, meaning, and each step with a photo.'), ...(p?.slug ? { href: `/san-pham/${p.slug}`, link: t('Mở trang này', 'Open this page') } : {}) },
+        { k: 'c', img: '/web/quan-ly.jpg', tab: t('Khu quản lý', 'The portal'), text: t('Ai quét tem, ở tỉnh nào, món nào được hỏi nhiều.', 'Who scans, where, and which pieces get asked about.') },
+        { k: 'd', img: '/web/to-tem.jpg', tab: t('Tờ tem để in', 'Tags to print'), text: t('Khổ A4, cắt là dán. Phần dưới là mã cho người mua.', 'A4, cut and stick. The lower part is the buyer’s code.') },
+      ]} /></div></section>
+    <section className="sec alt"><div className="wrap"><h2>{t('Từ xưởng tới tay khách, bốn việc', 'From your bench to the buyer in four steps')}</h2><ol className="own3 wide4">
+      <li><h3>{t('Chụp ảnh, kể chuyện', 'Take photos, tell the story')}</h3><p>{t('Món này làm bằng gì, làm thế nào, ai làm. Viết tiếng Việt, bấm nút dịch rồi đọc lại bản tiếng Anh.', 'What it is made of, how, and by whom. Write in Vietnamese, press translate, then read the English over.')}</p></li>
+      <li><h3>{t('CHẠM duyệt', 'We review')}</h3><p>{t('Chúng tôi gọi xác minh xưởng, xem ảnh và nội dung. Thường xong trong một ngày.', 'We call to verify you and check the photos and text. Usually within a day.')}</p></li>
+      <li><h3>{t('Chọn số lượng, in tem', 'Choose a quantity, print')}</h3><p>{t('Làm 20 chiếc bình thì ra 20 mã khác nhau, xếp sẵn trên khổ A4.', 'Twenty vases give twenty different codes, laid out on A4.')}</p></li>
+      <li><h3>{t('Dán lên rồi bán như mọi khi', 'Stick them on and sell as usual')}</h3><p>{t('Ở chợ, ở cửa hàng hay trên mạng đều được.', 'At the market, in a shop or online.')}</p></li></ol></div></section>
+    <section className="sec"><div className="wrap"><h2>{t('Dán tem rồi thì được gì', 'What the tag does for you')}</h2><dl className="three"><div><dt>{t('Khách tìm lại được xưởng', 'Buyers find you again')}</dt><dd>{t('Món đồ tặng qua tay mấy người, người cuối cùng quét tem vẫn ra tên xưởng, vẫn nhắn hỏi hay xin đến thăm được.', 'After a piece changes hands several times, the last owner can still scan it, write to you or ask to visit.')}</dd></div><div><dt>{t('Khách nước ngoài tự đọc', 'Foreign visitors read for themselves')}</dt><dd>{t('Trang tự chuyển tiếng Anh theo máy của khách. Khỏi đứng giải thích men này là men gì.', 'The page switches to English on their phone. No need to explain which glaze it is.')}</dd></div><div><dt>{t('Được báo khi tem bị chép', 'You hear about copies')}</dt><dd>{t('Một mã mà quét ở bốn năm nơi trong một tuần là có chuyện. Xưởng khóa mã đó, ai quét sau sẽ thấy cảnh báo.', 'One code scanned in four or five places in a week means trouble. Recall it and later scans show a warning.')}</dd></div><div><dt>{t('Khách hỏi thẳng xưởng', 'Buyers ask you directly')}</dt><dd>{t('Câu hỏi, lịch thăm xưởng và yêu cầu mua số lượng lớn về cùng một chỗ. CHẠM không đứng giữa, không lấy phần trăm.', 'Questions, visit requests and wholesale enquiries arrive in one place. We do not stand in between or take a cut.')}</dd></div><div><dt>{t('Kể chuyện nghề', 'Tell your story')}</dt><dd>{t('Bài viết của xưởng lên trang Khám phá, nơi người mê đồ thủ công đọc trước khi đi mua.', 'Your posts appear on Explore, where craft lovers read before they buy.')}</dd></div><div><dt>{t('Tên người làm được giữ lại', 'The maker’s name stays')}</dt><dd>{t('Hộ chiếu ghi ai vẽ, ai dệt. Con cháu sau này vẫn tra được.', 'The passport records who painted it and who wove it. Grandchildren can still look it up.')}</dd></div></dl></div></section>
+    <section className="sec alt" id="gia"><div className="wrap"><h2>{t('Tính thử cho xưởng mình', 'Work out your cost')}</h2><PlanCalc /></div></section>
+    <section className="sec"><div className="wrap" style={{ maxWidth: 860 }}><h2>{t('Anh chị hay hỏi', 'Common questions')}</h2><div className="faqs">{faq.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></div></section>
+    <section className="sec" style={{ paddingTop: 0 }}><div className="wrap"><div className="band one"><div className="tx"><h2>{t('Làm thử 10 món trước đã', 'Try 10 pieces first')}</h2><p>{t('Dán lên, đưa khách quét, thấy được việc rồi hẵng tính chuyện trả tiền.', 'Stick them on, let buyers scan, and think about paying once you see it work.')}</p><div className="acts"><Link className="btn" href={go}>{t('Mở xưởng', 'Open a workshop')}</Link>{demo && <TryPortal className="btn ghost" />}</div></div></div></div></section>
+  </div></Site>;
 }

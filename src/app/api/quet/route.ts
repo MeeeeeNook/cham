@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   if (!p) return none();
   const user = await getUser();
   if (user) {
-    // Người của cơ sở và chủ món đồ mở xem thì không tính là lượt quét.
+    // Người của xưởng và chủ món đồ mở xem thì không tính là lượt quét.
     if (user.id === p.ownerId) return none();
     const [m] = await db.select().from(members).where(and(eq(members.workshopId, p.workshopId), eq(members.userId, user.id)));
     if (m) return none();

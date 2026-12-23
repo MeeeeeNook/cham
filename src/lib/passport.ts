@@ -1,8 +1,10 @@
 import 'server-only';
 import { and, count, desc, eq, gt, gte, lte, sql } from 'drizzle-orm';
-import { batches, db, passportEvents, passports, products, scans, subscriptions, workshops, type EventType, type Snapshot, type Tx } from '@/db';
+import { batches, claimRequests, db, passportEvents, passports, products, scans, subscriptions, workshops, type EventType, type Snapshot, type Tx } from '@/db';
 import { origin } from './auth';
+import { L } from './fmt';
 import { FREE_PASSPORTS, MAX_BATCH, PLANS } from './format';
+import { notify } from './notify';
 import { code, Oops, sha } from './util';
 
 /** jsonb không giữ thứ tự khóa, nên sắp xếp trước khi băm. */
@@ -22,11 +24,10 @@ export async function siteUrl() {
   return origin();
 }
 
-export async function addEvent(tx: Tx, passport: { id: string; snapshotHash: string }, type: EventType, detail: string, actorId: string | null) {
+export async function addEvent(tx: Tx, passport: { id: string; snapshotHash: string }, type: EventType, detail: string, actorId: string | null, at = new Date()) {
   await tx.select({ id: passports.id }).from(passports).where(eq(passports.id, passport.id)).for('update');
   const [last] = await tx.select({ hash: passportEvents.hash }).from(passportEvents).where(eq(passportEvents.passportId, passport.id)).orderBy(desc(passportEvents.id)).limit(1);
   const prevHash = last?.hash ?? passport.snapshotHash;
-  const at = new Date();
   await tx.insert(passportEvents).values({ passportId: passport.id, type, detail, actorId, prevHash, hash: eventHash(prevHash, type, detail, at), at });
 }
 /** Kiểm tra hồ sơ và nhật ký có bị sửa sau khi cấp không. */
@@ -51,13 +52,13 @@ export async function planOf(workshopId: string, tx: Tx | typeof db = db) {
   return { sub: sub ?? null, plan: sub ? PLANS[sub.plan] : null, name: sub ? PLANS[sub.plan].name : 'Dùng thử', used: n, limit, left: Math.max(0, limit - n), nfc: sub ? PLANS[sub.plan].nfc : false };
 }
 
-export async function issueBatch(o: { workshopId: string; productId: string; quantity: number; madeOn: string; note: string; userId: string }) {
+export async function issueBatch(o: { workshopId: string; productId: string; quantity: number; madeOn: string; note: string; userId: string; at?: Date }) {
   if (o.quantity > MAX_BATCH) throw new Oops(`Mỗi lô tối đa ${MAX_BATCH} hộ chiếu. Chia thành nhiều lô giúp nhé.`);
   return db.transaction(async (tx) => {
-    // Khóa dòng cơ sở để hai người cấp cùng lúc không vượt hạn mức hay trùng số thứ tự.
+    // Khóa dòng xưởng để hai người cấp cùng lúc không vượt hạn mức hay trùng số thứ tự.
     await tx.select({ id: workshops.id }).from(workshops).where(eq(workshops.id, o.workshopId)).for('update');
     const plan = await planOf(o.workshopId, tx);
-    if (o.quantity > plan.left) throw new Oops(`Gói ${plan.name} còn ${plan.left} hộ chiếu. Giảm số lượng hoặc nâng gói.`);
+    if (o.quantity > plan.left) throw new Oops(plan.left < 1 ? L(plan.sub ? `Đã dùng hết hộ chiếu của gói ${plan.name}. Nâng gói để cấp thêm.` : `Đã dùng hết ${FREE_PASSPORTS} hộ chiếu miễn phí. Nâng gói để cấp thêm.`, plan.sub ? `Your ${plan.name} plan has no passports left. Upgrade to issue more.` : `You have used your ${FREE_PASSPORTS} free passports. Choose a plan to issue more.`) : L(`Gói ${plan.name} còn ${plan.left} hộ chiếu. Giảm số lượng hoặc nâng gói.`, `Your plan has ${plan.left} passports left. Issue fewer, or upgrade.`));
     const p = await tx.query.products.findFirst({
       where: and(eq(products.id, o.productId), eq(products.workshopId, o.workshopId)),
       with: { images: { orderBy: (i, { asc }) => asc(i.position) }, artisan: true, workshop: { with: { village: true } } },
@@ -71,7 +72,7 @@ export async function issueBatch(o: { workshopId: string; productId: string; qua
       product: {
         name: p.name, nameEn: p.nameEn, craft: p.craft, summary: p.summary, summaryEn: p.summaryEn, story: p.story, materials: p.materials, technique: p.technique,
         dimensions: p.dimensions, weight: p.weight, care: p.care, makingDays: p.makingDays, steps: p.steps, images: p.images.map((i) => i.imageId),
-        pattern: p.pattern, patternEn: p.patternEn, source: p.source, sourceEn: p.sourceEn, ocop: p.ocop, storyEn: p.storyEn, materialsEn: p.materialsEn, techniqueEn: p.techniqueEn, dimensionsEn: p.dimensionsEn, careEn: p.careEn, stepsEn: p.stepsEn,
+        pattern: p.pattern, patternEn: p.patternEn, source: p.source, sourceEn: p.sourceEn, ocop: p.ocop, storyEn: p.storyEn, materialsEn: p.materialsEn, techniqueEn: p.techniqueEn, dimensionsEn: p.dimensionsEn, careEn: p.careEn, stepsEn: p.stepsEn, origin: p.origin, originEn: p.originEn, usage: p.usage, usageEn: p.usageEn,
       },
       workshop: { name: p.workshop.name, address: p.workshop.address, province: p.workshop.province, village: p.workshop.village?.name ?? null },
       artisan: p.artisan ? { name: p.artisan.name, title: p.artisan.title, titleEn: p.artisan.titleEn } : null,
@@ -79,7 +80,7 @@ export async function issueBatch(o: { workshopId: string; productId: string; qua
     };
     const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${passports.serial}), 0)::int` }).from(passports).where(eq(passports.productId, p.id));
     const [batch] = await tx.insert(batches).values({ workshopId: o.workshopId, productId: p.id, quantity: o.quantity, madeOn: o.madeOn, note: o.note, createdBy: o.userId }).returning();
-    const at = new Date();
+    const at = o.at ?? new Date();
     const rows = Array.from({ length: o.quantity }, (_, i) => {
       const c = code(10);
       return { code: c, claimCode: code(6), serial: max + i + 1, workshopId: o.workshopId, productId: p.id, batchId: batch.id, snapshot, snapshotHash: snapshotHash(snapshot, c), createdAt: at };
@@ -98,4 +99,11 @@ export async function riskOf(passportId: string): Promise<Risk> {
     cities: sql<number>`count(distinct ${scans.city})::int`, people: sql<number>`count(distinct ${scans.visitor})::int`,
   }).from(scans).where(and(eq(scans.passportId, passportId), gt(scans.createdAt, new Date(Date.now() - 7 * 864e5))));
   return { ...r, watch: r.cities >= 4 || r.people >= 30 };
+}
+
+/** Món vừa có chủ: khép mọi yêu cầu xin lại mã còn mở và báo cho người không được nhận. */
+export async function settle(tx: Tx, passportId: string, ownerId: string, c: string) {
+  await tx.update(claimRequests).set({ status: 'approved', decidedAt: new Date() }).where(and(eq(claimRequests.passportId, passportId), eq(claimRequests.userId, ownerId), eq(claimRequests.status, 'open')));
+  const out = await tx.update(claimRequests).set({ status: 'rejected', answer: 'Món đồ đã có người khác đứng tên.', decidedAt: new Date() }).where(and(eq(claimRequests.passportId, passportId), eq(claimRequests.status, 'open'))).returning({ u: claimRequests.userId });
+  await notify(out.map((x) => x.u), { title: L('Món bạn xin lại mã đã có người khác đứng tên', 'Someone else now owns the piece you asked about'), body: L('Nếu bạn vẫn giữ món đồ, hãy báo cho CHẠM.', 'If you still have the piece, please report it.'), href: `/bao-cao?ma=${c}` }, tx);
 }

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import QRCode from 'qrcode';
 import { artSvg, hasArt } from '@/lib/art';
 import { getF } from '@/lib/lang';
+import { kindName, minutes } from '@/lib/posts';
 
 import { Back } from './client';
 export { Pager } from './pager';
@@ -18,17 +19,25 @@ export function Photo({ id, craft, alt = '', eager }: { id?: string | null; craf
   return <span style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: 'var(--cham-l)', background: 'var(--wash)' }}><Icon n="box" s={30} /></span>;
 }
 export const Thumb = (p: { id?: string | null; craft: string }) => <span className="thumb"><Photo {...p} /></span>;
-export type CardProduct = { id: string; name: string; nameEn: string; craft: string; steps?: { title: string }[]; images: { imageId: string }[]; workshop: { name: string; province: string; demo: boolean } };
-export async function ProductCard({ p }: { p: CardProduct }) {
-  const { t, c } = await getF();
-  return (
-    <Link className="prod" href={`/san-pham/${p.id}`}>
-      <span className="ph"><Photo id={p.images[0]?.imageId} craft={p.craft} alt={c(p.name, p.nameEn)} /></span>
-      <h3>{c(p.name, p.nameEn)}</h3>
-      <span className="small muted">{p.workshop.name}{p.workshop.demo ? t(' (mẫu)', ' (sample)') : ''}</span>
-      {!!p.steps?.length && <span className="small muted">{t(`${p.steps.length} công đoạn`, `${p.steps.length} steps`)}</span>}
-    </Link>
-  );
+export const productHref = (p: { id: string; slug?: string | null }) => `/san-pham/${p.slug ?? p.id}`;
+export type CardProduct = { materials?: string; materialsEn?: string; id: string; slug?: string | null; name: string; nameEn: string; craft: string; images: { imageId: string }[]; workshop: { name: string; province?: string } };
+export async function ProductCard({ p, eager, own }: { p: CardProduct; eager?: boolean; own?: boolean }) {
+  const { c } = await getF();
+  return <Link className="pc" href={productHref(p)}><span className="im"><Photo id={p.images[0]?.imageId} craft={p.craft} alt="" eager={eager} /></span><h3>{c(p.name, p.nameEn)}</h3><span className="m">{(own && c(p.materials ?? '', p.materialsEn ?? '')) || p.workshop.name}</span></Link>;
+}
+export type CardShop = { slug: string; name: string; craft: string; province: string; coverId: string | null; tagline: string; taglineEn: string; village?: { name: string } | null; products?: unknown[] };
+export async function ShopCard({ w, n }: { w: CardShop; n?: number }) {
+  const { c, craftName, t } = await getF();
+  return <Link className="sc" href={`/nha-ban/${w.slug}`}><span className="im"><Photo id={w.coverId} craft={w.craft} alt="" /></span><span className="tx"><h3>{w.name}</h3><span className="m">{craftName(w.craft)}, {w.village ? `${w.village.name}, ` : ''}{w.province}</span>{w.tagline && <p>{c(w.tagline, w.taglineEn)}</p>}{!!n && <span className="m">{t(`${n} sản phẩm`, `${n} product${n > 1 ? 's' : ''}`)}</span>}</span></Link>;
+}
+export type CardPost = { slug: string; kind: string; title: string; titleEn: string; excerpt: string; excerptEn: string; body: string; craft: string; coverId: string | null; workshop?: { name: string } | null; author?: { name: string; role: string } | null };
+export const byline = (p: CardPost) => p.workshop?.name ?? (!p.author || p.author.role === 'admin' ? 'CHẠM' : p.author.name);
+export async function PostCard({ p, look = '' }: { p: CardPost; look?: '' | 'big' | 'row1' }) {
+  const f = await getF(), { c, t } = f;
+  return <Link className={`ac ${look}`} href={`/bai/${p.slug}`}><span className="im"><Photo id={p.coverId} craft={p.craft || 'khac'} alt="" /></span><span className="k">{kindName(f, p.kind)}</span><h3>{c(p.title, p.titleEn)}</h3>{look !== 'row1' && p.excerpt && <p>{c(p.excerpt, p.excerptEn)}</p>}<span className="m">{byline(p)}{minutes(p.body) > 1 && t(`, ${minutes(p.body)} phút đọc`, `, ${minutes(p.body)} min read`)}</span></Link>;
+}
+export function Crumbs({ items, label = 'Breadcrumb' }: { items: [string, string?][]; label?: string }) {
+  return <nav className="crumb" aria-label={label}>{items.map(([x, h], i) => h ? <Link key={i} href={h}>{x}</Link> : <span key={i} aria-current="page">{x}</span>)}</nav>;
 }
 export const Empty = ({ title, text, children, craft }: { title: string; text?: string; children?: ReactNode; craft?: string }) => (
   <div className="empty">{craft && <span dangerouslySetInnerHTML={{ __html: artSvg(craft) }} />}<h2>{title}</h2>{text && <p className="muted">{text}</p>}{children}</div>

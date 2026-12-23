@@ -10,7 +10,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ code: stri
   const p = await findPassport((await params).code);
   if (!p) return Response.json({ error: 'not_found' }, { status: 404 });
   const [sub] = await db.select().from(subscriptions).where(and(eq(subscriptions.workshopId, p.workshopId), eq(subscriptions.plan, 'export'), eq(subscriptions.status, 'active'), gt(subscriptions.endsAt, new Date())));
-  if (!sub) return Response.json({ error: 'not_enabled', message: 'Cơ sở chưa dùng gói Export.' }, { status: 403 });
+  if (!sub) return Response.json({ error: 'not_enabled', message: 'Xưởng chưa dùng gói Export.' }, { status: 403 });
   const s = p.snapshot, base = await siteUrl();
   return Response.json({
     '@context': 'https://schema.org', '@type': 'IndividualProduct', '@id': `${base}/p/${p.code}`, identifier: p.code, serialNumber: String(p.serial),

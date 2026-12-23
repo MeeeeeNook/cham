@@ -1,22 +1,33 @@
 # CHẠM
 
-Ứng dụng web cấp hộ chiếu số cho hàng thủ công Việt Nam. Thiết kế cho điện thoại trước.
+Website cấp hộ chiếu số cho hàng thủ công Việt Nam. Web nhiều trang, chạy trên máy tính và điện thoại, tiếng Việt và tiếng Anh.
 
-- `/` là trang chủ cho người mua.
-- `/xuong` là trang giới thiệu và cổng cho chủ cơ sở.
-- `/hoi-dong` là hồ sơ dự án cho hội đồng thi (`public/gioi-thieu.html`).
-- `/kham-pha` là ứng dụng, `/quan-tri` là khu quản trị.
+| Địa chỉ | Là gì |
+|---|---|
+| `/` | Trang chủ cho người mua |
+| `/san-pham`, `/san-pham/ten-mon` | Danh sách và trang riêng của từng sản phẩm |
+| `/p/MA` | Hộ chiếu của đúng một chiếc, đích đến của mã QR và chip NFC |
+| `/nha-ban`, `/nha-ban/ten-xuong` | Các xưởng và trang riêng của từng xưởng |
+| `/kham-pha`, `/bai/ten-bai` | Bài viết: chuyện nghề, cẩm nang, tự làm, du lịch, mẹo, cộng đồng |
+| `/lang-nghe` | 22 làng nghề |
+| `/quet`, `/tem-mau`, `/nhan-dien` | Quét tem, tem để quét thử, nhận diện bằng ảnh |
+| `/xuong` | Trang giới thiệu cho nhà bán và cổng vào khu quản lý |
+| `/hoi-dong` | Tóm tắt dự án cho hội đồng |
+| `/quan-tri` | Quản trị, có thể đặt ở tên miền riêng bằng `ADMIN_HOST` |
 
-Phần mua bán (giỏ, đơn, hoa hồng) đã gỡ khỏi ứng dụng, dự kiến làm từ 03/2027. Các bảng cũ trong cơ sở dữ liệu vẫn giữ.
+Phần mua bán (giỏ, đơn, hoa hồng) không có trong web, dự kiến làm từ 03/2027. Các bảng cũ trong cơ sở dữ liệu vẫn giữ.
 
 ## Có gì
 
 | Người dùng | Việc làm được |
 |---|---|
-| Người mua | Quét QR, chạm NFC, xem hộ chiếu, xem quy trình làm từng bước có ảnh, tìm theo nghề và làng, tủ đồ, tặng lại, báo hàng đáng ngờ, nhận diện bằng ảnh (AI). Mọi màn có tiếng Việt và tiếng Anh |
-| Cơ sở | Bảng điều khiển cho máy tính (thanh bên, bảng, biểu đồ, xem trước khi gõ), dùng được trên điện thoại. Hồ sơ, nghệ nhân, sản phẩm và công đoạn có ảnh, cấp hộ chiếu theo lô, in tem A4, gắn NFC, thống kê quét, cảnh báo tem bị chép, thành viên, gói |
+| Khách | Xem sản phẩm, xưởng, bài viết; quét QR, chạm NFC; nhận diện bằng ảnh; hỏi xưởng, đặt lịch thăm |
+| Người có tài khoản | Đứng tên món đồ, mở mã xác nhận chủ, sang tên, xin lại mã khi mất hộp, lưu, theo dõi xưởng, viết bài, bình luận |
+| Nhà bán | Trang riêng của xưởng, sản phẩm và bài viết hai thứ tiếng, cấp hộ chiếu theo lô, in tem, gắn NFC, trả lời khách, thống kê, thành viên, gói |
 | Ban quản lý làng | Số liệu tổng hợp của làng tại `/lang`, chỉ xem |
-| Quản trị | Duyệt cơ sở, duyệt và dịch sản phẩm trước khi đăng, xác nhận gói, sổ tay PDF, danh bạ trang, kết nối dịch vụ, cấp chip NFC, xử lý báo cáo, người dùng, làng nghề, dữ liệu mẫu |
+| Quản trị | Duyệt nhà bán, sản phẩm, bài viết; viết bài của CHẠM; đặt gói; chip NFC; báo cáo; người dùng; làng nghề; dữ liệu minh họa |
+
+Nhà bán tự nhập tiếng Việt và tiếng Anh. Quản trị chỉ duyệt hoặc trả lại.
 
 ## Chạy trên máy
 
@@ -29,7 +40,7 @@ npm run db:migrate
 npm run dev
 ```
 
-Mở `/khoi-tao`, nhập `SETUP_TOKEN` để tạo quản trị viên đầu tiên. Sau đó vào Quản trị, Thêm, Cài đặt để tạo dữ liệu mẫu nếu cần. Thêm người: đặt `ADMIN_CODES` (mỗi mã dùng một lần), hoặc vào Quản trị, Người dùng, Cho làm quản trị.
+Mở `/khoi-tao`, nhập `SETUP_TOKEN` để tạo quản trị viên đầu tiên. Sau đó vào Quản trị, Thêm, Cài đặt để tạo dữ liệu minh họa nếu cần. Thêm người: đặt `ADMIN_CODES` (mỗi mã dùng một lần), hoặc vào Quản trị, Người dùng, Cho làm quản trị.
 
 ## Triển khai
 
@@ -48,15 +59,15 @@ src/lib        nghiệp vụ: auth, passport (băm, nhật ký, rủi ro), nfc (
 src/actions    server action, mỗi hành động tự kiểm tra quyền
 src/app        màn hình
 drizzle        migration SQL. Sửa schema.ts rồi chạy npm run db:generate
-tests          crypto.test.ts (vector chuẩn), e2e.mjs (chạy hết luồng trên khung iPhone)
+tests          crypto.test.ts (vector chuẩn), e2e.mjs (chạy hết luồng, điện thoại và máy tính)
 ```
 
 ## Cách hoạt động
 
 - **Hộ chiếu không sửa ngầm được.** Khi cấp, nội dung sản phẩm được chụp lại và băm SHA-256. Mỗi sự kiện sau đó nối vào chuỗi băm. Trang hộ chiếu kiểm tra lại mỗi lần mở.
 - **QR** giúp tra hồ sơ nhưng có thể bị chụp lại, nên trang luôn nói rõ điều đó và theo dõi quét ở nhiều nơi.
-- **NFC** dùng chế độ SUN của NTAG 424 DNA: mỗi lần chạm có chữ ký CMAC và bộ đếm tăng dần. Đường dẫn cũ bị từ chối. Tem thử (số bắt đầu bằng FF) dùng cùng thuật toán để trình diễn.
-- **Tiền gói** của cơ sở được SePay báo về `/api/sepay` để tự bật gói.
+- **NFC** dùng chế độ SUN của NTAG 424 DNA: mỗi lần chạm có chữ ký CMAC và bộ đếm tăng dần. Đường dẫn cũ bị từ chối. Tem ảo (số bắt đầu bằng FF) dùng cùng thuật toán để trình diễn.
+- **Tiền gói** của xưởng được SePay báo về `/api/sepay` để tự bật gói.
 
 ## Kiểm thử
 
@@ -66,6 +77,8 @@ npm test
 BASE=http://localhost:3000 SETUP_TOKEN=... ADMIN_CODES=MA1,MA2 node tests/e2e.mjs   # cần cơ sở dữ liệu trống
 ```
 
-Sổ tay vận hành: sửa `docs/so-tay/index.html` rồi chạy `node docs/so-tay/in.mjs`.
+Tài liệu giải thích cho nhóm: sửa `docs/so-tay/index.html` rồi chạy `node docs/so-tay/in.mjs`, ra `public/giai-thich-cham.pdf`.
+
+Nội dung minh họa: `src/lib/demo-data.ts` (xưởng, sản phẩm), `src/lib/demo-posts.ts` (bài viết), `src/lib/villages.ts` (làng nghề, dữ liệu thật). Đổi nhiều thì tăng số ở `demo_3` trong `scripts/seed.ts` để lần triển khai sau nạp lại.
 
 Mọi bảng nằm trong schema Postgres tên `cham`, nên có thể dùng chung một cơ sở dữ liệu với ứng dụng khác mà không đụng nhau.

@@ -2,10 +2,10 @@ import type { NextConfig } from 'next';
 
 const config: NextConfig = {
   poweredByHeader: false,
-  outputFileTracingIncludes: { '/quan-tri/so-tay': ['./docs/so-tay-van-hanh.pdf'], '/quan-tri/cai-dat': ['./public/mau/*.jpg'] },
+  outputFileTracingIncludes: { '/quan-tri/cai-dat': ['./public/mau/*.jpg'] },
   experimental: { serverActions: { bodySizeLimit: '1mb' } },
-  async rewrites() {
-    return { beforeFiles: [{ source: '/hoi-dong', destination: '/gioi-thieu.html' }], afterFiles: [], fallback: [] };
+  async redirects() {
+    return [{ source: '/gioi-thieu.html', destination: '/hoi-dong', permanent: false }, { source: '/bat-dau', destination: '/', permanent: false }, { source: '/quan-tri/so-tay', destination: '/giai-thich-cham.pdf', permanent: false }];
   },
   async headers() {
     return [
@@ -18,6 +18,7 @@ const config: NextConfig = {
           { key: 'Permissions-Policy', value: 'camera=(self), geolocation=(), microphone=(self)' },
         ],
       },
+      { source: '/giai-thich-cham.pdf', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }, { key: 'Cache-Control', value: 'no-cache' }] },
       { source: '/:f(cham-video.mp4|cham-poster.jpg)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
     ];
   },

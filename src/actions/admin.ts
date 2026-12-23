@@ -1,8 +1,11 @@
 'use server';
 import { and, count, eq, gt } from 'drizzle-orm';
-import { artisans, db, nfcTags, subscriptions, villageManagers, passwordResets, products, reports, sessions, users, villages, workshops } from '@/db';
+import { db, follows, nfcTags, subscriptions, villageManagers, passwordResets, products, reports, sessions, users, villages, workshops } from '@/db';
 import { act } from '@/lib/act';
+import { L } from '@/lib/fmt';
 import { actAdmin } from '@/lib/auth';
+import { log } from '@/lib/audit';
+import { redirect } from 'next/navigation';
 import { askJson } from '@/lib/ai';
 import { sendMail } from '@/lib/mail';
 import { seedDemo, seedVillages, wipeDemo } from '@/lib/demo';
@@ -19,19 +22,32 @@ import { randomBytes } from 'node:crypto';
 import { normEmail, normPhone } from '@/lib/util';
 
 export const reviewWorkshop = act(async (fd) => {
-  await actAdmin();
-  const to = String(fd.get('to'));
+  const me = await actAdmin(), id = mustId(fd), to = String(fd.get('to'));
+  const [old] = await db.select().from(workshops).where(eq(workshops.id, id));
+  if (!old) throw new Oops('Không tìm thấy xưởng này.');
+  const href = `/quan-tri/co-so/${id}`;
+  // Phần chữ xưởng đã duyệt vừa sửa: đồng ý thì đưa lên trang, không thì bỏ và báo lý do.
+  if (to === 'sua-ok' || to === 'sua-khong') {
+    if (!old.pending) throw new Oops('Không còn phần nào chờ duyệt.');
+    const note = str(fd, 'note', 'lý do', { max: 500, required: to === 'sua-khong' });
+    await db.update(workshops).set({ ...(to === 'sua-ok' ? old.pending as Partial<typeof workshops.$inferInsert> : {}), pending: null }).where(eq(workshops.id, id));
+    await notify(await staffOf(id), { title: to === 'sua-ok' ? L(`Nội dung mới của ${old.name} đã lên trang`, `The new text for ${old.name} is live`) : L(`Phần vừa sửa của ${old.name} chưa đăng được`, `The changes to ${old.name} were not published`), body: note, href: `/xuong/${old.slug}/ho-so` });
+    await log(me.id, to === 'sua-ok' ? 'Duyệt phần sửa của xưởng' : 'Từ chối phần sửa của xưởng', old.name, { href, detail: note });
+    return { ok: 'Đã lưu và báo cho xưởng.' };
+  }
   if (to !== 'approved' && to !== 'rejected' && to !== 'suspended') throw new Oops('Thao tác không hợp lệ.');
-  const note = str(fd, 'note', 'lý do', { max: 500, required: to !== 'approved' });
-  const [w] = await db.update(workshops).set({ status: to, reviewNote: note || null }).where(eq(workshops.id, mustId(fd))).returning();
-  const title = { approved: `${w.name} đã được duyệt`, rejected: `Hồ sơ ${w.name} cần sửa`, suspended: `${w.name} bị tạm khóa` }[to];
-  await notify(await staffOf(w.id), { title, body: note || 'Bạn có thể cấp hộ chiếu và in tem từ bây giờ.', href: `/xuong/${w.slug}` });
-  return { ok: 'Đã lưu và báo cho cơ sở.' };
+  const note = str(fd, 'note', 'lý do', { max: 500, required: to !== 'approved' }), back = to === 'approved' && old.status === 'suspended';
+  const [w] = await db.update(workshops).set({ status: to, reviewNote: note || null }).where(eq(workshops.id, id)).returning();
+  const title = back ? L(`${w.name} đã được mở lại`, `${w.name} is active again`) : { approved: L(`${w.name} đã được duyệt`, `${w.name} is approved`), rejected: L(`Hồ sơ ${w.name} cần sửa`, `${w.name} needs changes`), suspended: L(`${w.name} bị tạm khóa`, `${w.name} is suspended`) }[to];
+  await notify(await staffOf(w.id), { title, body: note || L('Bạn có thể cấp hộ chiếu và in tem từ bây giờ.', 'You can issue passports and print tags now.'), href: `/xuong/${w.slug}` });
+  await log(me.id, back ? 'Mở khóa xưởng' : { approved: 'Duyệt xưởng', rejected: 'Yêu cầu xưởng sửa', suspended: 'Khóa xưởng' }[to], w.name, { href, detail: note });
+  return { ok: 'Đã lưu và báo cho xưởng.' };
 });
 export const decidePlan = act(async (fd) => {
-  await actAdmin();
-  const id = mustId(fd);
-  await db.transaction((tx) => settlePlan(tx, id, fd.get('to') === 'active'));
+  const me = await actAdmin();
+  const id = mustId(fd), on = fd.get('to') === 'active';
+  await db.transaction((tx) => settlePlan(tx, id, on));
+  await log(me.id, on ? 'Bật gói sau khi nhận tiền' : 'Hủy đăng ký gói', String(fd.get('name') ?? ''), { href: '/quan-tri/goi' });
   return { ok: 'Đã xử lý.' };
 });
 export const setUser = act(async (fd) => {
@@ -42,6 +58,8 @@ export const setUser = act(async (fd) => {
   else if (to === 'unlock') await db.update(users).set({ locked: false }).where(eq(users.id, id));
   else if (to === 'admin' || to === 'user') await db.update(users).set({ role: to }).where(eq(users.id, id));
   else throw new Oops('Thao tác không hợp lệ.');
+  const [u] = await db.select({ name: users.name }).from(users).where(eq(users.id, id));
+  await log(me.id, { lock: 'Khóa tài khoản', unlock: 'Mở khóa tài khoản', admin: 'Cho làm quản trị', user: 'Bỏ quyền quản trị' }[to]!, u?.name ?? '', { href: `/quan-tri/nguoi-dung?q=${encodeURIComponent(u?.name ?? '')}`, detail: str(fd, 'note', 'lý do', { max: 300 }) });
   return { ok: 'Đã lưu.' };
 });
 export const resetLink = act(async (fd) => {
@@ -53,7 +71,7 @@ export const resetLink = act(async (fd) => {
 export const closeReport = act(async (fd) => {
   await actAdmin();
   const [r] = await db.update(reports).set({ status: 'closed', resolution: str(fd, 'resolution', 'kết quả xử lý', { required: true, max: 500 }) }).where(eq(reports.id, mustId(fd))).returning();
-  if (r?.reporterId) await notify([r.reporterId], { title: 'Báo cáo của bạn đã được xử lý', body: r.resolution!, href: r.code ? `/p/${r.code}` : undefined });
+  if (r?.reporterId) await notify([r.reporterId], { title: L('Báo cáo của bạn đã được xử lý', 'Your report has been handled'), body: r.resolution!, href: '/tin-nhan' });
   return { ok: 'Đã đóng báo cáo.' };
 });
 export const saveVillage = act(async (fd) => {
@@ -66,9 +84,9 @@ export const saveVillage = act(async (fd) => {
   const slug = slugify(v.name);
   const [has] = await db.select({ n: count() }).from(villages).where(eq(villages.slug, slug));
   await db.insert(villages).values({ ...v, slug: has.n ? `${slug}-${slugify(province)}` : slug });
-  return { ok: 'Đã thêm làng nghề.' };
+  redirect('/quan-tri/lang-nghe');
 });
-export const deleteVillage = act(async (fd) => { await actAdmin(); await db.delete(villages).where(eq(villages.id, mustId(fd))); return { ok: 'Đã xóa.' }; });
+export const deleteVillage = act(async (fd) => { await actAdmin(); await db.delete(villages).where(eq(villages.id, mustId(fd))); redirect('/quan-tri/lang-nghe'); });
 
 export const addTags = act(async (fd) => {
   await actAdmin();
@@ -83,13 +101,13 @@ export const addTestTag = act(async (fd) => {
   await actAdmin();
   const u = 'FF' + randomBytes(6).toString('hex').toUpperCase(); // chip thật luôn bắt đầu bằng 04
   await db.insert(nfcTags).values({ uid: u, workshopId: mustId(fd, 'workshop'), virtual: true });
-  return { ok: `Đã tạo tem thử ${u}.` };
+  return { ok: `Đã tạo tem ảo ${u}.` };
 });
 export const setTag = act(async (fd) => { await actAdmin(); await db.update(nfcTags).set({ disabled: fd.get('to') === 'off' }).where(eq(nfcTags.id, mustId(fd))); return { ok: 'Đã lưu.' }; });
 export const tapTest = act(async (fd) => {
   await actAdmin();
   const [t] = await db.select().from(nfcTags).where(eq(nfcTags.id, mustId(fd)));
-  if (!t?.virtual) throw new Oops('Chỉ tem thử mới chạm giả lập được. Chip thật phải chạm bằng điện thoại.');
+  if (!t?.virtual) throw new Oops('Chỉ tem ảo mới chạm giả lập được. Chip thật phải chạm bằng điện thoại.');
   const { e, m } = simulateTap(await nfcMaster(), t.uid, t.counter + 1);
   return { data: { path: `/t?e=${e}&m=${m}` } };
 });
@@ -103,17 +121,17 @@ export const saveSettings = act(async (fd) => {
   return { ok: 'Đã lưu.' };
 });
 export const demo = act(async (fd) => {
-  await actAdmin();
+  const me = await actAdmin();
   const to = String(fd.get('to'));
   if (to === 'villages') return { ok: `Đã có ${await seedVillages()} làng nghề trong danh sách.` };
-  if (to === 'wipe') { await wipeDemo(); return { ok: 'Đã xóa dữ liệu mẫu.' }; }
+  if (to === 'wipe') { await wipeDemo(); await log(me.id, 'Xóa dữ liệu minh họa', ''); return { ok: 'Đã xóa dữ liệu minh họa.' }; }
   const pw = await seedDemo();
-  return { ok: 'Đã tạo dữ liệu mẫu.', data: { password: pw } };
+  return { ok: 'Đã tạo dữ liệu minh họa.', data: { password: pw } };
 });
 
 /* ---------- Duyệt sản phẩm ---------- */
 export const reviewProduct = act(async (fd) => {
-  await actAdmin();
+  const me = await actAdmin();
   const id = mustId(fd), go = String(fd.get('go'));
   const p = await db.query.products.findFirst({ where: eq(products.id, id), with: { workshop: true } });
   if (!p) throw new Oops('Không tìm thấy sản phẩm.');
@@ -122,33 +140,28 @@ export const reviewProduct = act(async (fd) => {
     if (p.status !== 'pending') throw new Oops('Sản phẩm này không còn chờ duyệt.');
     const reviewNote = str(fd, 'note', 'điều cần sửa', { required: true, max: 500 });
     await db.update(products).set({ status: 'rejected', reviewNote }).where(eq(products.id, id));
-    await notify(await staffOf(p.workshopId), { title: `${p.name} cần sửa`, body: reviewNote, href });
-    return { ok: 'Đã trả lại và báo cho cơ sở.' };
+    await notify(await staffOf(p.workshopId), { title: L(`${p.name} cần sửa`, `${p.nameEn || p.name} needs changes`), body: reviewNote, href });
+    await log(me.id, 'Trả lại sản phẩm', p.name, { href: `/quan-tri/san-pham/${id}`, detail: reviewNote });
+    return { ok: 'Đã trả lại và báo cho xưởng.' };
   }
-  const f = (k: string, max: number) => str(fd, k, 'bản tiếng Anh', { max });
-  const titles = fd.getAll('stepEn_title').map((x) => String(x).trim().slice(0, 100)), details = fd.getAll('stepEn_detail').map((x) => String(x).trim().slice(0, 700));
-  const en = { nameEn: f('nameEn', 120), summaryEn: f('summaryEn', 400), storyEn: f('storyEn', 6000), materialsEn: f('materialsEn', 400), techniqueEn: f('techniqueEn', 400), dimensionsEn: f('dimensionsEn', 150), careEn: f('careEn', 900), patternEn: f('patternEn', 400), sourceEn: f('sourceEn', 400), stepsEn: p.steps.map((_, i) => ({ title: titles[i] ?? '', detail: details[i] ?? '' })) };
-  if (go === 'publish') {
-    // Cơ sở sửa trong lúc bạn đang đọc thì phải xem lại bản mới.
-    if (String(fd.get('seen')) !== p.updatedAt.toISOString()) throw new Oops('Cơ sở vừa sửa sản phẩm này. Tải lại trang để xem bản mới.');
-    const need: [string, string, string][] = [['tên', p.name, en.nameEn], ['mô tả ngắn', p.summary, en.summaryEn], ['câu chuyện', p.story, en.storyEn], ['chất liệu', p.materials, en.materialsEn], ['kỹ thuật', p.technique, en.techniqueEn], ['cách bảo quản', p.care, en.careEn], ['hoa văn', p.pattern, en.patternEn], ['nguồn nguyên liệu', p.source, en.sourceEn], ...p.steps.map((s, i): [string, string, string] => [`bước ${i + 1}`, s.title, en.stepsEn[i].title])];
-    const miss = need.filter(([, vi, e]) => vi && !e).map(([k]) => k);
-    if (miss.length) throw new Oops(`Còn thiếu bản tiếng Anh: ${miss.join(', ')}.`);
-    if (p.workshop.status !== 'approved') throw new Oops('Cơ sở này chưa được duyệt. Duyệt cơ sở trước.');
-    await db.update(products).set({ ...en, status: 'active', reviewNote: null }).where(eq(products.id, id));
-    await notify(await staffOf(p.workshopId), { title: `${p.name} đã được đăng`, body: 'Bạn có thể cấp hộ chiếu cho sản phẩm này.', href });
-    return { ok: 'Đã đăng và báo cho cơ sở.' };
+  if (go === 'down') {
+    if (p.status !== 'active' && p.status !== 'archived') throw new Oops('Sản phẩm này chưa đăng.');
+    const reviewNote = str(fd, 'note', 'lý do', { required: true, max: 500 });
+    await db.update(products).set({ status: 'rejected', reviewNote }).where(eq(products.id, id));
+    await notify(await staffOf(p.workshopId), { title: L(`${p.name} đã bị gỡ khỏi trang`, `${p.nameEn || p.name} was taken down`), body: reviewNote, href });
+    await log(me.id, 'Gỡ sản phẩm', p.name, { href: `/quan-tri/san-pham/${id}`, detail: reviewNote });
+    return { ok: 'Đã gỡ và báo cho xưởng.' };
   }
-  await db.update(products).set(en).where(eq(products.id, id));
-  return { ok: 'Đã lưu bản tiếng Anh.' };
-});
-export const saveWorkshopEn = act(async (fd) => {
-  await actAdmin();
-  const id = mustId(fd);
-  await db.update(workshops).set({ aboutEn: str(fd, 'aboutEn', 'giới thiệu tiếng Anh', { max: 3000 }) }).where(eq(workshops.id, id));
-  for (const a of await db.select({ id: artisans.id }).from(artisans).where(eq(artisans.workshopId, id)))
-    if (fd.has(`t_${a.id}`)) await db.update(artisans).set({ titleEn: str(fd, `t_${a.id}`, 'danh hiệu tiếng Anh', { max: 120 }), bioEn: str(fd, `b_${a.id}`, 'tiểu sử tiếng Anh', { max: 3000 }) }).where(eq(artisans.id, a.id));
-  return { ok: 'Đã lưu bản tiếng Anh.' };
+  if (go !== 'publish') throw new Oops('Thao tác không hợp lệ.');
+  // Xưởng sửa trong lúc bạn đang đọc thì phải xem lại bản mới.
+  if (String(fd.get('seen')) !== p.updatedAt.toISOString()) throw new Oops('Xưởng vừa sửa sản phẩm này. Tải lại trang để xem bản mới.');
+  if (p.workshop.status !== 'approved') throw new Oops('Xưởng này chưa được duyệt. Duyệt xưởng trước.');
+  await db.update(products).set({ status: 'active', reviewNote: null, publishedAt: p.publishedAt ?? new Date() }).where(eq(products.id, id));
+  const fans = (await db.select({ id: follows.userId }).from(follows).where(eq(follows.workshopId, p.workshopId))).map((x) => x.id);
+  await notify(await staffOf(p.workshopId), { title: L(`${p.name} đã được đăng`, `${p.nameEn || p.name} is live`), body: L('Bạn có thể cấp hộ chiếu cho sản phẩm này.', 'You can now issue passports for it.'), href });
+  await notify(fans, { title: L(`${p.workshop.name} vừa đăng món mới`, `${p.workshop.name} has a new piece`), body: L(p.name, p.nameEn || p.name), href: `/san-pham/${p.slug ?? id}` });
+  await log(me.id, 'Duyệt sản phẩm', p.name, { href: `/quan-tri/san-pham/${id}` });
+  return { ok: 'Đã đăng và báo cho xưởng.' };
 });
 export const testAi = act(async () => {
   await actAdmin();
@@ -161,20 +174,22 @@ export const testMail = act(async () => {
   if (!(await sendMail(u.email, 'CHẠM gửi thử', 'Email của CHẠM đã hoạt động.'))) throw new Oops('Chưa gửi được. Kiểm tra RESEND_API_KEY, EMAIL_FROM và tên miền gửi.');
   return { ok: `Đã gửi tới ${u.email}.` };
 });
-/** Đề án hứa miễn phí 3 tháng cho cơ sở ở làng thí điểm. */
+/** Quản trị đặt gói cho một xưởng: chọn gói, số tháng, hoặc kết thúc gói đang chạy. */
 export const giftPlan = act(async (fd) => {
-  await actAdmin();
-  const id = mustId(fd), plan = String(fd.get('plan'));
-  if (!isPlan(plan)) throw new Oops('Chọn một gói.');
+  const me = await actAdmin();
+  const id = mustId(fd), plan = String(fd.get('plan')), end = fd.get('to') === 'end', months = end ? 0 : Math.min(36, Math.max(1, Math.round(Number(fd.get('months') ?? 3)) || 3));
+  if (!end && !isPlan(plan)) throw new Oops('Chọn một gói.');
   await db.transaction(async (tx) => {
     const [w] = await tx.select().from(workshops).where(eq(workshops.id, id)).for('update');
-    if (!w || w.status !== 'approved') throw new Oops('Duyệt cơ sở trước đã.');
-    const now = new Date(), endsAt = new Date(now); endsAt.setMonth(endsAt.getMonth() + 3);
-    if ((await tx.select({ id: subscriptions.id }).from(subscriptions).where(and(eq(subscriptions.workshopId, id), eq(subscriptions.status, 'active'), gt(subscriptions.endsAt, now)))).length) throw new Oops('Cơ sở đang có gói còn hạn.');
-    await tx.insert(subscriptions).values({ workshopId: id, plan, amount: 0, gift: true, ref: 'TANG' + randomBytes(4).toString('hex').toUpperCase(), status: 'active', startsAt: now, endsAt });
-    await notify([w.ownerId], { title: `CHẠM tặng gói ${PLANS[plan].name} trong 3 tháng`, body: 'Dùng được ngay.', href: `/xuong/${w.slug}/goi` }, tx);
+    if (!w || w.status !== 'approved') throw new Oops('Duyệt xưởng trước đã.');
+    const now = new Date(), endsAt = new Date(now); endsAt.setMonth(endsAt.getMonth() + months);
+    await tx.update(subscriptions).set({ endsAt: now }).where(and(eq(subscriptions.workshopId, id), eq(subscriptions.status, 'active'), gt(subscriptions.endsAt, now)));
+    if (!end && isPlan(plan)) await tx.insert(subscriptions).values({ workshopId: id, plan, amount: 0, gift: true, ref: 'TANG' + randomBytes(4).toString('hex').toUpperCase(), status: 'active', startsAt: now, endsAt });
+    const name = isPlan(plan) ? PLANS[plan].name : '';
+    await notify([w.ownerId], { title: end ? L('Gói của xưởng đã kết thúc', 'Your plan has ended') : L(`Xưởng được dùng gói ${name} trong ${months} tháng`, `Your workshop has the ${name} plan for ${months} months`), body: end ? L('Hộ chiếu đã cấp vẫn mở được như cũ.', 'Passports already issued stay open.') : L('Dùng được ngay.', 'It starts now.'), href: `/xuong/${w.slug}/goi` }, tx);
+    await log(me.id, end ? 'Kết thúc gói' : `Tặng gói ${name}, ${months} tháng`, w.name, { href: `/quan-tri/co-so/${id}` }, tx);
   });
-  return { ok: 'Đã tặng gói 3 tháng.' };
+  return { ok: end ? 'Đã kết thúc gói.' : `Đã đặt gói trong ${months} tháng.` };
 });
 export const setManager = act(async (fd) => {
   await actAdmin();
@@ -185,6 +200,6 @@ export const setManager = act(async (fd) => {
   const [u] = phone || email ? await db.select().from(users).where(phone ? eq(users.phone, phone) : eq(users.email, email!)) : [];
   if (!u) throw new Oops('Chưa có tài khoản này. Nhờ họ đăng ký trước.');
   await db.insert(villageManagers).values({ villageId, userId: u.id }).onConflictDoNothing();
-  await notify([u.id], { title: 'Bạn xem được số liệu của làng nghề', href: '/lang' });
+  await notify([u.id], { title: L('Bạn xem được số liệu của làng nghề', 'You can now see the village figures'), href: '/lang' });
   return { ok: `${u.name} đã xem được số liệu của làng.` };
 });

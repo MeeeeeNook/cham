@@ -1,73 +1,78 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { and, count, eq } from 'drizzle-orm';
-import { claim } from '@/actions/buyer';
-import { Back, Field, Form, ScanPing, Share, Submit } from '@/components/client';
+import { and, count, desc, eq } from 'drizzle-orm';
+import { Gallery } from '@/components/gallery';
+import { askTransfer, claim } from '@/actions/buyer';
+import { askClaim } from '@/actions/community';
+import { ActButton, Field, Form, Images, ScanPing, Share, Sheet, Submit } from '@/components/client';
 import { Kin } from '@/components/kin';
-import { GiftSheet } from '@/components/gift';
-import { Icon, Seal, Stamp, Weave } from '@/components/icon';
-import { Kv, Photo } from '@/components/ui';
-import { db, members } from '@/db';
+import { GiftSheet, ProofSheet } from '@/components/gift';
+import { ProductBody, ShopStrip, specRows } from '@/components/product-body';
+import { LangProvider } from '@/components/lang';
+import { LangMenu } from '@/components/site-nav';
+import { Icon, Seal, Stamp } from '@/components/icon';
+import { Crumbs, Photo } from '@/components/ui';
+import { artisans, claimRequests, db, members, products, users } from '@/db';
 import { getUser } from '@/lib/auth';
 import { makeF } from '@/lib/fmt';
 import { T, VERDICT } from '@/lib/i18n';
 import { getLang } from '@/lib/lang';
-import { LangSwitch } from '@/components/lang';
-import { cleanCode, intact, riskOf, showCode } from '@/lib/passport';
+import { cleanCode, intact, planOf, riskOf, showCode } from '@/lib/passport';
 import { findPassport } from '@/lib/passport-view';
 import { one, type SP } from '@/lib/query';
-import { readProof } from '@/lib/tap';
+import { readOwner, readProof } from '@/lib/tap';
 
 type Props = { params: Promise<{ code: string }>; searchParams: SP };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await findPassport((await params).code);
-  if (!p) return { title: 'Không tìm thấy hộ chiếu', robots: { index: false } };
-  const s = p.snapshot;
-  return { title: s.product.name, description: `Hộ chiếu số của ${s.product.name}, ${s.workshop.name}.`, robots: { index: false }, openGraph: { title: `Hộ chiếu số: ${s.product.name}`, description: s.product.summary, images: s.product.images.slice(0, 1).map((i) => `/anh/${i}`) } };
+  const { t, c } = makeF(await getLang());
+  if (!p) return { title: t('Không tìm thấy hộ chiếu', 'Passport not found'), robots: { index: false } };
+  const s = p.snapshot, name = c(s.product.name, s.product.nameEn);
+  return { title: name, description: t(`Hộ chiếu số của ${name}, ${s.workshop.name}.`, `The digital passport of ${name}, by ${s.workshop.name}.`), robots: { index: false }, openGraph: { title: t(`Hộ chiếu số: ${name}`, `Digital passport: ${name}`), description: c(s.product.summary, s.product.summaryEn), images: s.product.images.slice(0, 1).map((i) => `/anh/${i}`) } };
 }
 const ascii = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'D').toUpperCase().replace(/[^A-Z0-9]+/g, '<');
 export default async function Page({ params, searchParams }: Props) {
   const [{ code: raw }, q] = await Promise.all([params, searchParams]);
   const p = await findPassport(raw), code = cleanCode(raw).slice(0, 20);
-  const want = one(q.lang), { t, c, en, craftName, day, when } = makeF(want === 'en' || want === 'vi' ? want : await getLang());
+  const want = one(q.lang), F = makeF(want === 'en' || want === 'vi' ? want : await getLang()), { t, c, en, day, when } = F;
   if (!p) return (
-    <main className="page"><header className="bar"><Back href="/quet" /><h1>{t('Không tìm thấy', 'Not found')}</h1></header><div className="stack">
+    <main className="wrap" style={{ maxWidth: 640, paddingTop: 28, paddingBottom: 48 }}><div className="stack"><h1>{t('Không tìm thấy hộ chiếu', 'Passport not found')}</h1>
       <div className="verdict bad"><span className="mk"><Icon n="cross" /></span><div><b>{t(`Mã ${code} không có trong hệ thống`, `${code} is not in our register`)}</b>{t('Có thể bạn gõ nhầm, hoặc tem không do CHẠM cấp.', 'You may have mistyped it, or CHẠM did not issue this tag.')}</div></div>
-      <Link className="btn" href="/quet">{t('Quét hoặc gõ lại', 'Scan or type again')}</Link><Link className="btn alt" href={`/bao-cao?ma=${code}`}>{t('Báo tem đáng ngờ', 'Report this tag')}</Link></div></main>);
-  const L = T[en ? 'en' : 'vi'], s = p.snapshot, sp = s.product;
-  const [u, proof, risk] = await Promise.all([getUser(), readProof(p.code, one(q.k)), riskOf(p.id)]);
-  const mine = !!u && p.ownerId === u.id;
-  const [{ n: staff }] = u ? await db.select({ n: count() }).from(members).where(and(eq(members.workshopId, p.workshopId), eq(members.userId, u.id))) : [{ n: 0 }];
+      <div className="acts"><Link className="btn" href="/quet">{t('Quét hoặc gõ lại', 'Scan or type again')}</Link><Link className="btn alt" href={`/bao-cao?ma=${code}`}>{t('Báo tem đáng ngờ', 'Report this tag')}</Link></div></div></main>);
+  const L = T[en ? 'en' : 'vi'], s = p.snapshot, sp = s.product, u = await getUser(), mine = !!u && p.ownerId === u.id;
+  const [proof, risk, chu, [{ n: staff }], [live], asked] = await Promise.all([readProof(p.code, one(q.k)), riskOf(p.id), readOwner(p.code, p.ownerId, one(q.chu)),
+    u ? db.select({ n: count() }).from(members).where(and(eq(members.workshopId, p.workshopId), eq(members.userId, u.id))) : [{ n: 0 }],
+    db.select({ slug: products.slug, birth: artisans.birthYear, bio: artisans.bio, bioEn: artisans.bioEn, img: artisans.imageId, aid: artisans.id, name: artisans.name }).from(products).leftJoin(artisans, eq(artisans.id, products.artisanId)).where(eq(products.id, p.productId)),
+    u && !p.ownerId ? db.select({ status: claimRequests.status, answer: claimRequests.answer }).from(claimRequests).where(and(eq(claimRequests.passportId, p.id), eq(claimRequests.userId, u.id))).orderBy(desc(claimRequests.createdAt)).limit(1) : []]);
   const v = VERDICT[p.status === 'recalled' ? 'recalled' : !intact(p, p.events) ? 'broken' : proof?.fresh ? (proof.virtual ? 'test' : 'nfc') : proof ? 'stale' : risk.watch ? 'watch' : p.tag && !p.tag.disabled ? 'hasNfc' : 'qr'];
-  const name = c(sp.name, sp.nameEn), sum = c(sp.summary, sp.summaryEn);
+  const name = c(sp.name, sp.nameEn), same = live?.name === s.artisan?.name;
+  const [boss] = chu === 'ok' ? await db.select({ name: users.name }).from(users).where(eq(users.id, p.ownerId!)) : [];
+  const short = (n: string) => { const a = n.trim().split(/\s+/); return a.length > 1 ? `${a.at(-1)} ${a[0][0]}.` : a[0]; };
+  const data = (await planOf(p.workshopId)).sub?.plan === 'export';
+  const hands = p.events.filter((e) => e.type === 'claimed' || e.type === 'transferred').length;
   return (
-    <main className="page" lang={en ? 'en' : 'vi'}><ScanPing code={p.code} k={one(q.k)} />
-      <header className="pp-cover"><Weave /><div className="row" style={{ marginBottom: 18 }}><Back href="/kham-pha" /><span className="grow" /><LangSwitch className="btn sm ghost" now={en ? 'en' : 'vi'} /><Share title={name} path={`/p/${p.code}`} /></div>
-        <div className="row"><Seal s={46} /><div><p style={{ font: '700 21px/1.2 var(--disp)' }}>{L.doc}</p><p className="en">{L.sub}</p></div></div></header>
-      <div className="pp-page"><div className="pp-top"><div className="ph"><Photo id={sp.images[0]} craft={sp.craft} alt={name} eager /></div>
-        <dl className="pp-f"><div><dt>{en ? 'Name' : 'Tên'}</dt><dd style={{ fontSize: 18 }}>{name}</dd></div><div><dt>{L.by}</dt><dd>{s.artisan?.name ?? s.workshop.name}</dd></div><div><dt>{L.made}</dt><dd className="num">{day(s.madeOn)}</dd></div><div><dt>{L.serial}</dt><dd className="num">{p.serial}</dd></div></dl></div>
-        <div className="stampbox"><Stamp top={`${(s.workshop.village ?? s.workshop.province).toUpperCase()} ${t('ĐÃ ĐÓNG DẤU', 'STAMPED')}`} bottom={new Date(p.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit' }).replace('-', '/')} /></div>
-        <div className="mrz" aria-hidden="true">{`P<VNM${ascii(sp.name)}`.padEnd(44, '<')}{'\n'}{`${p.code}<${String(p.serial).padStart(5, '0')}<${s.madeOn.replace(/-/g, '')}`.padEnd(44, '<')}</div></div>
-      <div className="stack l" style={{ marginTop: 14 }}>
-        <div className="stack">
-          {one(q.nhan) && mine && <p className="msg ok" role="status">{t('Món đồ đã vào tủ đồ của bạn.', 'This piece is now in your collection.')}</p>}
-          <div className={`verdict ${v.k}`} role="status"><span className="mk"><Icon n={v.icon} /></span><div><b>{v[en ? 'en' : 'vi'][0]}</b>{p.status === 'recalled' && p.recallNote ? p.recallNote : v[en ? 'en' : 'vi'][1]}</div></div>
-          {p.workshop.demo && <p className="msg info">{en ? 'Sample data for demonstration. Not a real product.' : 'Dữ liệu mẫu để dùng thử, không phải sản phẩm thật.'}</p>}
-          {staff > 0 && <Link className="btn alt" href={`/xuong/${p.workshop.slug}/ho-chieu/${p.code}`}>Mở trong khu vực cơ sở</Link>}
-          {p.ownerId ? mine ? <GiftSheet id={p.id} name={name} /> : <p className="card">{en ? 'This piece is registered to an owner.' : 'Món đồ này đã có chủ. Nếu bạn đang mua lại, hãy nhờ người bán chuyển sang tên bạn.'}</p>
-            : p.status === 'active' && <details className="fold"><summary>{en ? 'I own this piece' : 'Đây là đồ của tôi'}</summary><div>{u ? <Form action={claim} hidden={{ code: p.code }}><Field label={t('Mã sở hữu', 'Ownership code')} name="claim" hint={t('6 ký tự in trên phần giấy kèm theo tem.', '6 characters on the slip that came with the tag.')} autoCapitalize="characters" autoComplete="off" maxLength={8} /><Submit busy={t('Đang kiểm tra…', 'Checking…')}>{t('Đưa vào tủ đồ', 'Add to my collection')}</Submit></Form> : <div className="stack"><p>{t('Đăng nhập rồi nhập mã sở hữu để đứng tên món đồ này. Bạn sẽ được báo nếu tem bị thu hồi, và chuyển tên được khi tặng hoặc bán lại.', 'Sign in and enter the ownership code. We will tell you if the tag is ever recalled, and you can pass the piece on when you give or resell it.')}</p><Link className="btn" href={`/dang-nhap?tiep=/p/${p.code}`}>{t('Đăng nhập', 'Sign in')}</Link></div>}</div></details>}
-        </div>
-        {sum && <p style={{ fontSize: 18 }}>{sum}</p>}
-        {sp.images.length > 1 && <div className="gal many">{sp.images.map((i, k) => <img key={i} src={`/anh/${i}`} alt={`${name}, ${en ? 'photo' : 'ảnh'} ${k + 1}`} loading="lazy" />)}</div>}
-        <div className="card"><Kv rows={[[L.no, <span key="n" className="num">{showCode(p.code)}</span>], [L.craft, craftName(sp.craft)], [L.material, c(sp.materials, sp.materialsEn)], [L.tech, c(sp.technique, sp.techniqueEn)], [t('Hoa văn', 'Pattern'), c(sp.pattern ?? '', sp.patternEn)], [t('Nguyên liệu từ', 'Material source'), c(sp.source ?? '', sp.sourceEn)], ['OCOP', sp.ocop ? t(`${sp.ocop} sao`, `${sp.ocop} stars`) : null], [L.size, c(sp.dimensions, sp.dimensionsEn)], [L.weight, sp.weight], [L.days, sp.makingDays ? `${sp.makingDays} ${L.dayU}` : null], [L.shop, p.workshop.status === 'approved' ? <Link key="w" className="link" href={`/co-so/${p.workshop.slug}`}>{s.workshop.name}</Link> : s.workshop.name], [L.village, s.workshop.village], [L.addr, `${s.workshop.address}, ${s.workshop.province}${en ? ', Vietnam' : ''}`]]} /></div>
-        {sp.story && <section className="stack"><h2>{L.story}</h2><p className="pre">{c(sp.story, sp.storyEn)}</p></section>}
-        {sp.steps.length > 0 && <section className="stack"><h2>{L.steps}</h2><ol className="steps">{sp.steps.map((x, i) => <li key={i}><div>{x.image && <img className="stepimg" src={`/anh/${x.image}`} alt="" loading="lazy" />}<h3>{c(x.title, sp.stepsEn?.[i]?.title)}</h3>{x.detail && <p className="muted">{c(x.detail, sp.stepsEn?.[i]?.detail)}</p>}</div></li>)}</ol></section>}
-        {sp.care && <section className="stack"><h2>{L.care}</h2><p className="pre">{c(sp.care, sp.careEn)}</p></section>}
-        <section className="stack"><h2>{L.trail}</h2><div className="card"><ol className="trail">{p.events.map((e) => <li key={e.id}><div><b className="b">{L[e.type]}</b><p className="small muted">{when(e.at)}{e.detail && !(en && e.type !== 'recalled') && !(p.status === 'recalled' && e.type === 'recalled') ? `. ${e.detail}` : ''}</p></div></li>)}</ol></div>
-          <details className="fold"><summary>{en ? 'Record fingerprint' : 'Dấu vân tay hồ sơ'}</summary><div className="stack s"><p className="small muted">{en ? 'Any change to the record after issue gives a different code.' : 'Sửa bất kỳ chữ nào sau khi cấp thì dãy này sẽ khác. Trang tự kiểm tra mỗi lần mở.'}</p><p className="hash">{p.snapshotHash}</p></div></details></section>
-        <Kin id={p.product.id} />
-        <div className="stack">{p.product.status === 'active' && p.workshop.status === 'approved' && <Link className="btn alt" href={`/san-pham/${p.product.id}`}>{en ? 'See how it is made' : 'Xem món này được làm thế nào'}</Link>}<Link className="link" style={{ textAlign: 'center', padding: 12 }} href={`/bao-cao?ma=${p.code}`}>{en ? 'Report a problem' : 'Báo món đồ đáng ngờ'}</Link></div>
-      </div>
-    </main>
+    <LangProvider lang={F.lang}><main lang={F.lang}><ScanPing code={p.code} k={one(q.k)} />
+      <div className="pv0"><div className="wrap stack" style={{ gap: 14 }}>
+        {want && <div className="row"><span className="grow" /><LangMenu now={F.lang} /></div>}
+        {one(q.nhan) && mine && <p className="msg ok" role="status">{t('Món đồ đã vào tủ đồ của bạn.', 'This piece is now in your collection.')}</p>}
+        {chu === 'ok' && <div className="verdict ok" role="status"><span className="mk"><Icon n="user" /></span><div><b>{t(`${short(boss.name)} đang đứng tên ${name}, số ${p.serial}`, `${short(boss.name)} is the registered owner of ${name}, no. ${p.serial}`)}</b>{t('Mã do chính chủ mở, xác nhận lúc ', 'The code was opened by the owner. Confirmed at ')}{when(new Date())}. {t('Nhờ họ sang tên cho bạn ngay lúc mua. Món đứng tên bạn rồi mới là chắc.', 'Ask them to transfer it as you buy. It is only certain once the piece is in your name.')}</div></div>}
+        {chu === 'old' && <div className="verdict warn" role="status"><span className="mk"><Icon n="warn" /></span><div><b>{t('Mã xác nhận chủ đã hết hiệu lực', 'This proof of ownership has expired')}</b>{t('Mã có hiệu lực 10 phút. Nhờ người bán mở mã mới ngay trước mặt bạn.', 'It is valid for 10 minutes. Ask the seller to open a new one in front of you.')}</div></div>}
+        {chu === 'bad' && <div className="verdict bad" role="alert"><span className="mk"><Icon n="cross" /></span><div><b>{t('Mã này không phải của chủ món đồ', 'This code does not belong to the owner')}</b>{t('Người đưa mã không đứng tên món này, hoặc mã đã bị sửa. Đừng trả tiền.', 'The person showing it is not the registered owner, or the code was altered. Do not pay.')}</div></div>}
+        {p.workshop.status === 'suspended' && <div className="verdict warn" role="status"><span className="mk"><Icon n="warn" /></span><div><b>{t(`CHẠM đang tạm khóa ${s.workshop.name}`, `CHẠM has suspended ${s.workshop.name}`)}</b>{t('Hồ sơ của món này vẫn giữ nguyên. Cần hỏi thêm thì nhắn CHẠM.', 'The record of this piece is unchanged. Contact CHẠM if you have questions.')}</div></div>}
+        <div className={`verdict ${v.k}`} role="status"><span className="mk"><Icon n={v.icon} /></span><div><b>{v[en ? 'en' : 'vi'][0]}</b>{p.status === 'recalled' && p.recallNote ? p.recallNote : v[en ? 'en' : 'vi'][1]}</div></div>
+        <div className="pvg stack">
+          <div className="idc"><div className="hd"><Seal s={34} /><div><b>{L.doc}</b>{t('Riêng cho chiếc này', 'For this piece only')}</div></div><div className="idn"><span className="im"><Photo id={sp.images[0]} craft={sp.craft} alt="" eager /></span><div><b>{name}</b><span>{s.artisan?.name ?? s.workshop.name}, {s.workshop.name}</span></div></div><div className="bd"><dl>{([[L.no, showCode(p.code)], [L.serial, p.serial], [L.by, s.artisan?.name ?? s.workshop.name], [L.made, day(s.madeOn)], [L.shop, s.workshop.name], [L.village, s.workshop.village], [t('Số đời chủ', 'Owners so far'), hands || t('Chưa có chủ', 'None yet')]] as [string, string | number | null][]).filter(([, x]) => x !== null && x !== '').map(([a, b]) => <div key={a} style={{ display: 'contents' }}><dt>{a}</dt><dd className="num">{b}</dd></div>)}</dl></div>
+            <div className="stampbox"><Stamp top={`${s.workshop.name.toUpperCase()} ${t('ĐÃ CẤP', 'ISSUED')}`} bottom={new Date(p.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit' }).replace('-', '/')} /></div>
+            <div className="mrz" aria-hidden="true">{`P<VNM${ascii(sp.name)}`.padEnd(44, '<')}{'\n'}{`${p.code}<${String(p.serial).padStart(5, '0')}<${s.madeOn.replace(/-/g, '')}`.padEnd(44, '<')}</div></div>
+          <div className="ownp" id="chu">{mine ? <><h2>{t('Món này đứng tên bạn', 'This piece is in your name')}</h2><p className="muted">{t(`Từ ${day(p.claimedAt!)}. Hộp và mã trong hộp không còn cần nữa.`, `Since ${day(p.claimedAt!)}. You no longer need the box or its code.`)}</p><div className="stack"><ProofSheet id={p.id} /><GiftSheet id={p.id} name={name} /></div></>
+            : p.ownerId ? <><h2>{t('Món này đã có chủ', 'This piece has an owner')}</h2><p>{t('Đang mua lại? Nhờ người bán mở Mã xác nhận chủ cho bạn quét. Chỉ chủ thật mới sang tên cho bạn được.', 'Buying it second-hand? Ask the seller to show the proof of ownership. Only the real owner can transfer it to you.')} <Link className="link" href="/huong-dan#mua-lai">{t('Mua lại an toàn', 'Buying safely')}</Link></p>{u ? <ActButton action={askTransfer} hidden={{ code: p.code }} className="btn alt">{t('Nhờ chủ hiện tại sang tên', 'Ask the owner to transfer it')}</ActButton> : null}<p className="muted small">{t('Vừa mua mới mà thấy dòng này thì tem có thể đã bị chép. ', 'Just bought it new? The tag may have been copied. ')}<Link className="link" href={`/bao-cao?ma=${p.code}`}>{t('Báo cho CHẠM', 'Tell us')}</Link></p></>
+            : p.status !== 'active' ? <><h2>{t('Không nhận sở hữu được', 'Cannot be claimed')}</h2><p>{t('Hộ chiếu đã bị thu hồi.', 'This passport was recalled.')}</p></>
+            : <><h2>{t('Món này là của bạn?', 'Is this yours?')}</h2>{u ? <Form action={claim} hidden={{ code: p.code }}><Field label={t('Mã sở hữu, 6 ký tự', 'Claim code, 6 characters')} name="claim" hint={t('In trên mảnh giấy trong hộp, khác với số hộ chiếu dưới mã QR. Chỉ cần nhập một lần.', 'Printed on the slip inside the box. It is not the passport number under the QR code. You only enter it once.')} autoCapitalize="characters" autoComplete="off" maxLength={8} /><Submit busy={t('Đang kiểm tra…', 'Checking…')}>{t('Đưa vào tủ đồ của tôi', 'Add to my collection')}</Submit></Form> : <><p>{t('Nhập mã sở hữu trong hộp để đứng tên món đồ. Sau này bạn tặng, bán lại hay để lại cho con đều sang tên được.', 'Enter the code from the box to put this piece in your name. Later you can give it, sell it or pass it on, and the name moves with it.')}</p><Link className="btn" href={`/dang-nhap?tiep=/p/${p.code}`}>{t('Đăng nhập để nhận', 'Sign in to claim')}</Link></>}
+              {asked[0]?.status === 'open' ? <p className="msg info">{t('Yêu cầu cấp lại của bạn đã tới xưởng, đang chờ xem.', 'Your request has reached the workshop and is waiting.')}</p> : <>{asked[0]?.status === 'rejected' && <p className="msg warn"><b>{t('Xưởng chưa xác nhận', 'Not confirmed')}</b>{asked[0].answer}</p>}{u ? <Sheet title={t('Mất mã sở hữu', 'Lost the claim code')} trigger={t('Mất hộp, mất mã?', 'Lost the box or the code?')} className="link small ghostb"><p>{t('Gửi ảnh món đồ cùng hóa đơn hoặc tin nhắn lúc mua. Xưởng đối chiếu với sổ bán hàng rồi xác nhận, món đồ tự vào tủ của bạn.', 'Send a photo of the piece with the receipt or your chat from when you bought it. The workshop checks its records and confirms, and the piece joins your collection.')}</p><Form action={askClaim} hidden={{ code: p.code }}><Images name="image" max={1} label={t('Ảnh món đồ hoặc hóa đơn', 'Photo of the piece or receipt')} /><Field label={t('Bạn mua ở đâu, khi nào?', 'Where and when did you buy it?')} name="note" area rows={3} maxLength={600} /><Submit>{t('Gửi cho xưởng', 'Send to the workshop')}</Submit></Form></Sheet> : <p className="small muted">{t('Mất mã? Đăng nhập rồi xin xưởng xác nhận lại.', 'Lost the code? Sign in and ask the workshop to confirm you.')}</p>}</>}</>}
+            {data && <a className="link small" href={`/p/${p.code}/du-lieu`}>{t('Dữ liệu cho nhà nhập khẩu', 'Data for importers')}</a>}{staff > 0 && <Link className="link small" href={`/xuong/${p.workshop.slug}/ho-chieu/${p.code}`}>{t('Mở trong khu quản lý xưởng', 'Open in the workshop portal')}</Link>}</div></div></div></div>
+      <div className="wrap">{p.product.status === 'active' && live?.slug && <Crumbs items={[[t('Sản phẩm', 'Products'), '/san-pham'], [name, `/san-pham/${live.slug}`], [t(`Chiếc số ${p.serial}`, `Piece no. ${p.serial}`)]]} />}
+        <div className="pd" style={{ paddingTop: 14 }}><Gallery ids={sp.images} alt={name} /><div className="pi"><h1>{name}</h1><p className="by">{p.workshop.status === 'approved' ? <Link href={`/nha-ban/${p.workshop.slug}`}>{s.workshop.name}</Link> : s.workshop.name}, {s.workshop.address}, {s.workshop.province}</p>{sp.summary && <p className="ld">{c(sp.summary, sp.summaryEn)}</p>}<dl className="sp">{(await specRows(sp)).map(([a, b]) => <div key={a} style={{ display: 'contents' }}><dt>{a}</dt><dd>{b}</dd></div>)}</dl><div className="acts"><Share title={name} path={`/p/${p.code}`} className="btn alt"><Icon n="share" s={18} />{t('Chia sẻ', 'Share')}</Share>{p.product.status === 'active' && p.workshop.status === 'approved' && <Link className="btn alt" href={`/san-pham/${live?.slug ?? p.product.id}`}>{t('Xem trang sản phẩm', 'See the product page')}</Link>}</div></div></div>
+        <ProductBody p={sp} maker={s.artisan ? { ...s.artisan, ...(same ? { birthYear: live?.birth, bio: live?.bio ?? '', bioEn: live?.bioEn ?? '', imageId: live?.img, id: live?.aid ?? undefined } : {}) } : null} extra={[['hanh-trinh', t('Hành trình', 'Journey'), <><h2>{t('Hành trình của chiếc này', 'The journey of this piece')}</h2><ol className="trail">{p.events.map((e) => <li key={e.id}><div><b className="b">{L[e.type]}</b><p className="small muted">{when(e.at)}{e.detail && !(en && e.type !== 'recalled') && !(p.status === 'recalled' && e.type === 'recalled') ? `. ${e.detail}` : ''}</p></div></li>)}</ol><details className="fold" style={{ maxWidth: '46em', background: 'var(--bg)' }}><summary>{t('Dấu vân tay hồ sơ', 'Record fingerprint')}</summary><div className="stack s"><p className="small muted">{t('Sửa bất kỳ chữ nào sau khi cấp thì dãy này sẽ khác. Trang tự kiểm tra mỗi lần mở.', 'Any change to the record after issue gives a different code. This page checks it every time.')}</p><p className="hash">{p.snapshotHash}</p></div></details><p><Link className="link small" href={`/bao-cao?ma=${p.code}`}>{t('Báo món đồ đáng ngờ', 'Report a problem')}</Link></p></>]]} shop={p.workshop.status === 'approved' ? <ShopStrip w={p.workshop} /> : undefined} more={<Kin id={p.product.id} shop={p.workshop} />} /></div>
+    </main></LangProvider>
   );
 }

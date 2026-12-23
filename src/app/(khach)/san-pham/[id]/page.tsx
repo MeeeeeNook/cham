@@ -1,42 +1,41 @@
 import type { Metadata } from 'next';
+import { notFound, permanentRedirect } from 'next/navigation';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
-import { and, count, eq } from 'drizzle-orm';
+import { cache } from 'react';
+import { and, count, eq, isNotNull } from 'drizzle-orm';
 import { toggleFavorite } from '@/actions/buyer';
+import { Answers, AskSheet } from '@/components/ask';
 import { ActButton, Share } from '@/components/client';
+import { Gallery } from '@/components/gallery';
 import { Icon } from '@/components/icon';
 import { Kin } from '@/components/kin';
-import { Gallery } from '@/components/gallery';
-import { Bar, Photo } from '@/components/ui';
-import { db, favorites, passports, products } from '@/db';
+import { ProductBody, ShopStrip } from '@/components/product-body';
+import { Crumbs, Photo } from '@/components/ui';
+import { db, favorites, nfcTags, passports, products } from '@/db';
 import { getUser } from '@/lib/auth';
-
-import { isId } from '@/lib/util';
 import { getF } from '@/lib/lang';
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const { id } = await params;
-  const p = isId(id) ? await db.query.products.findFirst({ where: and(eq(products.id, id), eq(products.status, 'active')), columns: { name: true, summary: true }, with: { images: { limit: 1 } } }) : null;
-  return p ? { title: p.name, description: p.summary, openGraph: { title: p.name, description: p.summary, images: p.images.map((i) => `/anh/${i.imageId}`) } } : {};
+import { makerHref } from '@/lib/shop';
+import { isId } from '@/lib/util';
+type Props = { params: Promise<{ id: string }> };
+const load = cache((k: string) => db.query.products.findFirst({ where: and(isId(k) ? eq(products.id, k) : eq(products.slug, k), eq(products.status, 'active')), with: { images: { orderBy: (i, { asc }) => asc(i.position) }, workshop: { with: { village: true } }, artisan: true } }));
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const p = await load((await params).id), { c } = await getF();
+  return p ? { title: c(p.name, p.nameEn), description: c(p.summary, p.summaryEn), alternates: { canonical: `/san-pham/${p.slug ?? p.id}` }, openGraph: { title: c(p.name, p.nameEn), description: c(p.summary, p.summaryEn), images: p.images.slice(0, 1).map((i) => `/anh/${i.imageId}`) } } : {};
 }
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  const { c, craftName, num, t } = await getF();
-  const { id } = await params;
-  const p = isId(id) ? await db.query.products.findFirst({ where: and(eq(products.id, id), eq(products.status, 'active')), with: { images: { orderBy: (i, { asc }) => asc(i.position) }, workshop: { with: { village: true } }, artisan: true } }) : null;
+export default async function Page({ params }: Props) {
+  const { c, craftName, num, t } = await getF(), { id: k } = await params, p = await load(k);
   if (!p || p.workshop.status !== 'approved') notFound();
-  const u = await getUser(), w = p.workshop, a = p.artisan;
-  const [[n], fav] = await Promise.all([db.select({ all: count(), own: count(passports.ownerId) }).from(passports).where(eq(passports.productId, id)), u ? db.select().from(favorites).where(and(eq(favorites.userId, u.id), eq(favorites.productId, id))) : []]);
+  if (p.slug && k !== p.slug) permanentRedirect(`/san-pham/${p.slug}`);
+  const u = await getUser(), w = p.workshop;
+  const [[n], [nfc], fav] = await Promise.all([db.select({ all: count(), own: count(passports.ownerId) }).from(passports).where(eq(passports.productId, p.id)), db.select({ n: count() }).from(nfcTags).innerJoin(passports, eq(passports.id, nfcTags.passportId)).where(and(eq(passports.productId, p.id), isNotNull(nfcTags.passportId))), u ? db.select().from(favorites).where(and(eq(favorites.userId, u.id), eq(favorites.productId, p.id))) : []]);
   const name = c(p.name, p.nameEn);
-  const facts = ([[t('Chất liệu', 'Materials'), c(p.materials, p.materialsEn)], [t('Cách làm', 'Technique'), c(p.technique, p.techniqueEn)], [t('Hoa văn', 'Pattern'), c(p.pattern, p.patternEn)], [t('Nguyên liệu lấy từ', 'Materials from'), c(p.source, p.sourceEn)], [t('Kích thước', 'Dimensions'), c(p.dimensions, p.dimensionsEn)], [t('Khối lượng', 'Weight'), p.weight], [t('Thời gian làm', 'Making time'), p.makingDays ? t(`${p.makingDays} ngày`, `${p.makingDays} days`) : ''], ['OCOP', p.ocop ? t(`${p.ocop} sao`, `${p.ocop} stars`) : '']] as [string, string][]).filter(([, v]) => v);
-  return <main className="page wide item"><Bar title="" back="/kham-pha"><span className="grow" />
-    {u && <ActButton action={toggleFavorite} hidden={{ id }} className="ic" label={fav.length ? t('Bỏ lưu', 'Remove from saved') : t('Lưu lại', 'Save')}><span style={{ color: fav.length ? 'var(--son)' : undefined, display: 'grid' }}><Icon n="heart" /></span></ActButton>}<Share title={name} /></Bar>
-    <div className="it-top">{p.images.length ? <Gallery ids={p.images.map((i) => i.imageId)} alt={name} /> : <div className="gx"><span className="big"><Photo craft={p.craft} /></span></div>}
-      <div className="it-tx"><p className="muted">{craftName(p.craft)}{w.village ? `, ${w.village.name}` : ''}</p><h1>{name}</h1>{p.summary && <p className="ld">{c(p.summary, p.summaryEn)}</p>}
-        <dl className="facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-        <Link className="shop" href={`/co-so/${w.slug}`}><Icon n="store" /><span className="grow"><b>{w.name}{w.demo ? t(' (mẫu)', ' (sample)') : ''}</b><span className="small muted">{w.address}, {w.province}</span></span><Icon n="next" s={20} /></Link>
-        {n.all > 0 && <p className="small muted">{t(`${num(n.all)} chiếc đã có hộ chiếu, ${num(n.own)} chiếc đã có chủ.`, `${num(n.all)} pieces have passports, ${num(n.own)} are owned.`)}</p>}</div></div>
-    {p.story && <section className="it-st"><h2>{t('Câu chuyện', 'The story')}</h2><div className="pre">{c(p.story, p.storyEn)}</div>{a && <aside><b>{a.name}</b>{a.title && <span>{c(a.title, a.titleEn)}{a.birthYear ? t(`, sinh năm ${a.birthYear}`, `, born ${a.birthYear}`) : ''}</span>}{a.bio && <p>{c(a.bio, a.bioEn)}</p>}</aside>}</section>}
-    {p.steps.length > 0 && <section className="it-pr"><div className="hd"><h2>{t('Quy trình làm', 'How it is made')}</h2><p className="muted">{w.demo ? t(`${p.steps.length} công đoạn. Sản phẩm mẫu, hình dựng bằng máy tính.`, `${p.steps.length} steps. Sample product with computer-made pictures.`) : t(`${p.steps.length} công đoạn, do ${w.name} kể và chụp.`, `${p.steps.length} steps, told and photographed by ${w.name}.`)}</p></div><ol>{p.steps.map((s, i) => <li key={i} className={s.image ? 'has' : undefined}>{s.image && <img src={`/anh/${s.image}`} alt="" loading="lazy" />}<div><span className="no">{i + 1}</span><h3>{c(s.title, p.stepsEn[i]?.title)}</h3>{s.detail && <p>{c(s.detail, p.stepsEn[i]?.detail)}</p>}</div></li>)}</ol></section>}
-    {p.care && <section className="stack it-care"><h2>{t('Giữ gìn và sửa chữa', 'Care and repair')}</h2><p className="pre">{c(p.care, p.careEn)}</p></section>}
-    <Kin id={p.id} />
+  return <main className="wrap"><Crumbs items={[[t('Sản phẩm', 'Products'), '/san-pham'], [craftName(p.craft), `/san-pham?nghe=${p.craft}`], [name]]} />
+    <div className="pd">{p.images.length ? <Gallery ids={p.images.map((i) => i.imageId)} alt={name} /> : <div className="gl"><span className="big"><Photo craft={p.craft} /></span></div>}
+      <div className="pi"><div className="stack s"><h1>{name}</h1><p className="by"><Link href={`/nha-ban/${w.slug}`}>{w.name}</Link>{w.village && <>, <Link href={`/lang-nghe/${w.village.slug}`}>{w.village.name}</Link></>}, {w.province}</p></div>{p.summary && <p className="ld">{c(p.summary, p.summaryEn)}</p>}
+        <dl className="sp">{([[t('Người làm', 'Maker'), p.artisan && <Link key="m" className="link" href={makerHref(p.artisan)}>{p.artisan.name}</Link>], [t('Chất liệu', 'Materials'), c(p.materials, p.materialsEn)], [t('Kỹ thuật', 'Technique'), c(p.technique, p.techniqueEn)], [t('Kích thước', 'Dimensions'), c(p.dimensions, p.dimensionsEn)], [t('Thời gian làm', 'Making time'), p.makingDays ? t(`${p.makingDays} ngày`, `${p.makingDays} days`) : ''], [t('Tem', 'Tag'), nfc.n ? t('QR và NFC', 'QR and NFC') : n.all ? 'QR' : '']] as [string, React.ReactNode][]).filter(([, v]) => v).map(([a, b]) => <div key={a} style={{ display: 'contents' }}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
+        <div className="acts"><AskSheet workshop={w.id} product={p.id} className="btn" trigger={t('Hỏi xưởng về món này', 'Ask about this piece')} />{u ? <ActButton action={toggleFavorite} hidden={{ id: p.id }} className="btn alt"><span style={{ color: fav.length ? 'var(--son)' : undefined, display: 'grid' }}><Icon n="heart" s={19} /></span>{fav.length ? t('Đã lưu', 'Saved') : t('Lưu', 'Save')}</ActButton> : <Link className="btn alt" href={`/dang-nhap?tiep=/san-pham/${p.slug ?? p.id}`}><Icon n="heart" s={19} />{t('Lưu', 'Save')}</Link>}<Share title={name} className="btn alt"><Icon n="share" s={19} />{t('Chia sẻ', 'Share')}</Share></div>
+        <div className="ownl"><Icon n="pass" s={26} /><p><b>{t('Mua về, món đồ đứng tên bạn.', 'Once you buy it, the piece is in your name.')}</b> {t('Quét tem, nhập mã trong hộp một lần. Sau này tặng hay bán lại đều sang tên được, kể cả khi đã vứt hộp.', 'Scan the tag and enter the code from the box once. You can pass it on later when you give or resell it, even without the box.')} <Link className="link" href="/huong-dan">{t('Xem cách làm', 'See how')}</Link></p></div>
+        {n.all > 0 && <p className="small muted">{t(`${num(n.all)} chiếc đã có hộ chiếu riêng, ${num(n.own)} chiếc đã có chủ. Quét tem trên món đồ để biết đó là chiếc số mấy.`, `${num(n.all)} pieces have their own passport and ${num(n.own)} ${n.own === 1 ? 'has' : 'have'} an owner. Scan the tag to see which number yours is.`)}</p>}</div></div>
+    <ProductBody p={p} maker={p.artisan} extra={[['hoi-dap', t('Hỏi đáp', 'Questions'), <><div className="sh"><h2>{t('Khách hỏi, xưởng trả lời', 'Questions and answers')}</h2><AskSheet workshop={w.id} product={p.id} className="btn alt sm" trigger={t('Đặt câu hỏi', 'Ask a question')} /></div><Answers workshop={w.id} product={p.id} /></>]]} shop={<ShopStrip w={w} />} more={<Kin id={p.id} shop={w} />} />
   </main>;
 }

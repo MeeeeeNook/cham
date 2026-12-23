@@ -1,15 +1,21 @@
+import { getF } from '@/lib/lang';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { LangProvider } from '@/components/lang';
+import '../../site.css';
+import { and, count, eq, isNull } from 'drizzle-orm';
 import { Portal } from '@/components/portal';
+import { PreviewBar } from '@/components/site';
+import { claimRequests, db, inquiries, notifications } from '@/db';
 import { pageWorkshop } from '@/lib/auth';
 import { planOf } from '@/lib/passport';
-import { num } from '@/lib/format';
+
 export default async function Layout({ children, params }: { children: ReactNode; params: Promise<{ slug: string }> }) {
-  const { workshop: w, user } = await pageWorkshop((await params).slug), plan = await planOf(w.id), b = `/xuong/${w.slug}`;
-  const home = { href: b, icon: 'home', text: 'Tổng quan', exact: true }, sp = { href: `${b}/san-pham`, icon: 'box', text: 'Sản phẩm' }, hc = { href: `${b}/ho-chieu`, icon: 'pass', text: 'Hộ chiếu, tem' }, tk = { href: `${b}/thong-ke`, icon: 'chart', text: 'Thống kê' };
-  return <LangProvider lang="vi"><Portal home={b} title={w.name} sub={`Gói ${plan.name}${plan.limit < 1e6 ? `, còn ${num(plan.left)} tem` : ''}`}
-    groups={[{ items: [home, sp, hc, tk] }, { t: 'Xưởng', items: [{ href: `${b}/ho-so`, icon: 'store', text: 'Hồ sơ xưởng' }, { href: `${b}/nghe-nhan`, icon: 'user', text: 'Nghệ nhân' }, { href: `${b}/thanh-vien`, icon: 'plus', text: 'Thành viên' }, { href: `${b}/goi`, icon: 'order', text: 'Gói' }] }]}
-    tabs={[home, sp, { ...hc, text: 'Hộ chiếu', main: true }, tk, { href: `${b}/them`, icon: 'more', text: 'Thêm' }]}
-    foot={<><span>{user.name}</span>{w.status === 'approved' && <Link href={`/co-so/${w.slug}`}>Trang khách nhìn thấy</Link>}<Link href="/tai-khoan">Tài khoản</Link></>}>{children}</Portal></LangProvider>;
+  const { T, num } = await getF();
+  const { workshop: w, user } = await pageWorkshop((await params).slug), b = `/xuong/${w.slug}`;
+  const [plan, [q], [c], [tb]] = await Promise.all([planOf(w.id), db.select({ n: count() }).from(inquiries).where(and(eq(inquiries.workshopId, w.id), eq(inquiries.status, 'new'))), db.select({ n: count() }).from(claimRequests).where(and(eq(claimRequests.workshopId, w.id), eq(claimRequests.status, 'open'))), db.select({ n: count() }).from(notifications).where(and(eq(notifications.userId, user.id), isNull(notifications.readAt)))]);
+  const home = { href: b, icon: 'home', text: T("Tổng quan"), exact: true }, sp = { href: `${b}/san-pham`, icon: 'box', text: T("Sản phẩm") }, hc = { href: `${b}/ho-chieu`, icon: 'pass', text: T("Hộ chiếu, tem") }, tk = { href: `${b}/thong-ke`, icon: 'chart', text: T("Thống kê") }, kh = { href: `${b}/khach-hoi`, icon: 'chat', text: T("Khách hỏi"), badge: q.n + c.n };
+  return <><PreviewBar /><Portal home={b} title={w.name} sub={plan.limit < 1e6 ? T("Gói {0}, còn {1} hộ chiếu", plan.name, num(plan.left)) : T("Gói {0}", plan.name)}
+    groups={[{ items: [home, sp, hc, kh, tk] }, { t: T("Nội dung"), items: [{ href: `${b}/ho-so`, icon: 'store', text: T("Trang của xưởng") }, { href: `${b}/nghe-nhan`, icon: 'user', text: T("Nghệ nhân") }, { href: `${b}/bai-viet`, icon: 'order', text: T("Bài viết") }] }, { t: T("Quản lý"), items: [{ href: `${b}/thanh-vien`, icon: 'plus', text: T("Thành viên") }, { href: `${b}/goi`, icon: 'light', text: T("Gói cước") }, { href: '/thong-bao', icon: 'bell', text: T("Thông báo"), badge: tb.n }, { href: `${b}/tro-giup`, icon: 'help', text: T("Cần giúp") }] }]}
+    tabs={[home, sp, { ...hc, text: T("Hộ chiếu"), main: true }, kh, { href: `${b}/them`, icon: 'more', text: T("Thêm"), badge: tb.n }]}
+    foot={<><span>{user.name}</span>{w.status === 'approved' && <Link href={`/nha-ban/${w.slug}`}>{T("Trang khách nhìn thấy")}</Link>}<Link href="/">{T("Về trang chủ CHẠM")}</Link></>}>{children}</Portal></>;
 }

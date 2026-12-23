@@ -12,6 +12,6 @@ export async function GET(_: Request, { params }: { params: Promise<{ slug: stri
   const x = w && isId(id) ? await db.query.batches.findFirst({ where: and(eq(batches.id, id), eq(batches.workshopId, w.id)), with: { passports: { orderBy: (p, { asc }) => asc(p.serial) } } }) : null;
   if (!x) return new Response('Không tìm thấy', { status: 404 });
   const base = await siteUrl();
-  const rows = [['Số', 'Sản phẩm', 'Mã hộ chiếu', 'Mã sở hữu', 'Đường dẫn QR', 'Ngày làm xong'], ...x.passports.map((p) => [p.serial, p.snapshot.product.name, p.code, p.claimCode, `${base}/p/${p.code}`, p.snapshot.madeOn])];
+  const rows = [['Số', 'Sản phẩm', 'Mã hộ chiếu', 'Mã sở hữu', 'Đường dẫn QR', 'Ngày làm xong'], ...x.passports.map((p) => [p.serial, p.snapshot.product.name, p.code, u!.guest ? '••••••' : p.claimCode, `${base}/p/${p.code}`, p.snapshot.madeOn])];
   return new Response('\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n'), { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="cham-lo-${id.slice(0, 8)}.csv"`, 'Cache-Control': 'no-store' } });
 }

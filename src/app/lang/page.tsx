@@ -30,12 +30,12 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const name = new Map(ws.map((w) => [w.id, w.name])), n = new Map(per.map((x) => [x.id, x.n]));
   return <LangProvider lang="vi"><main className="page wide" lang="vi"><Bar title={`Làng ${v.name}`} back="/tai-khoan" /><div className="stack l">
     {ms.length > 1 && <div className="chips">{ms.map((m) => <Link key={m.villageId} className="chip" href={`?lang_nghe=${m.village.slug}`} aria-current={m.villageId === v.id ? 'true' : undefined}>{m.village.name}</Link>)}</div>}
-    {none && <p className="msg info">Chưa có cơ sở nào của làng được duyệt trên CHẠM.</p>}
-    <div className="figs"><div className="fig"><b>{num(ws.length)}</b><span>cơ sở tham gia</span></div><div className="fig"><b>{num(p.n)}</b><span>hộ chiếu đã cấp</span></div><div className="fig"><b>{num(s.n)}</b><span>lượt quét 30 ngày</span></div><div className="fig"><b>{num(p.own)}</b><span>món đồ đã có chủ</span></div></div>
+    {none && <p className="msg info">Chưa có xưởng nào của làng được duyệt trên CHẠM.</p>}
+    <div className="figs"><div className="fig"><b>{num(ws.length)}</b><span>xưởng tham gia</span></div><div className="fig"><b>{num(p.n)}</b><span>hộ chiếu đã cấp</span></div><div className="fig"><b>{num(s.n)}</b><span>lượt quét 30 ngày</span></div><div className="fig"><b>{num(p.own)}</b><span>món đồ đã có chủ</span></div></div>
     {hot.length > 0 && <section className="stack"><h2>Tem có dấu hiệu bị sao chép</h2><div className="list">{hot.map((h) => <Link key={h.code} href={`/p/${h.code}`}><span className="grow"><b className="b num">{showCode(h.code)}</b><span className="small muted" style={{ display: 'block' }}>{name.get(h.w)}. {h.n} người ở {h.c} nơi trong 7 ngày</span></span></Link>)}</div></section>}
     {days.length > 0 && <div className="card stack s"><h2>Lượt quét mỗi ngày</h2><Bars data={days} label="Lượt quét mỗi ngày" /></div>}
     {cities.length > 0 && <section className="stack"><h2>Khách quét ở đâu</h2><div className="card"><Kv rows={cities.map((c) => [cityName(c.k), num(c.n)])} /></div></section>}
-    {ws.length > 0 && <section className="stack"><h2>Cơ sở</h2><div className="list">{ws.map((w) => <Link key={w.id} href={`/co-so/${w.slug}`}><span className="grow b">{w.name}</span><span className="small muted">{num(n.get(w.id) ?? 0)} hộ chiếu</span></Link>)}</div></section>}
+    {ws.length > 0 && <section className="stack"><h2>Xưởng</h2><div className="list">{ws.map((w) => <Link key={w.id} href={`/nha-ban/${w.slug}`}><span className="grow b">{w.name}</span><span className="small muted">{num(n.get(w.id) ?? 0)} hộ chiếu</span></Link>)}</div></section>}
     {rs.length > 0 && <section className="stack"><h2>Phản ánh gần đây</h2><div className="list">{rs.map((r) => <div key={r.id}><span className="grow">{REPORT_REASON[r.reason as keyof typeof REPORT_REASON]}<span className="small muted" style={{ display: 'block' }}>{r.code ? showCode(r.code) : ''} {when(r.at)}</span></span></div>)}</div></section>}
   </div></main></LangProvider>;
 }

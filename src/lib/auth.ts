@@ -76,14 +76,14 @@ export async function pageWorkshop(slug: string) {
 export async function actWorkshop(fd: FormData | string, need: { owner?: boolean; approved?: boolean } = {}) {
   const user = await actUser();
   const a = await access(typeof fd === 'string' ? fd : String(fd.get('w') ?? ''), user.id);
-  if (!a) throw new Oops('Bạn không có quyền ở cơ sở này.');
-  if (need.owner && a.role !== 'owner') throw new Oops('Chỉ chủ cơ sở làm được việc này.');
-  if (a.workshop.status === 'suspended') throw new Oops('Cơ sở đang bị tạm khóa. Liên hệ CHẠM để được hỗ trợ.');
-  if (need.approved && a.workshop.status !== 'approved') throw new Oops('Cơ sở cần được CHẠM duyệt trước.');
+  if (!a) throw new Oops('Bạn không có quyền ở xưởng này.');
+  if (need.owner && a.role !== 'owner') throw new Oops('Chỉ chủ xưởng làm được việc này.');
+  if (a.workshop.status === 'suspended') throw new Oops('Xưởng đang bị tạm khóa. Liên hệ CHẠM để được hỗ trợ.');
+  if (need.approved && a.workshop.status !== 'approved') throw new Oops('Xưởng cần được CHẠM duyệt trước.');
   return { user, workshop: a.workshop, isOwner: a.role === 'owner' };
 }
 /** Chỉ cho quay lại đường dẫn trong ứng dụng. */
-export const safeNext = (s: unknown) => (typeof s === 'string' && /^\/(?![\/\\])[^\s\\]*$/.test(s) ? s : '/kham-pha');
+export const safeNext = (s: unknown) => (typeof s === 'string' && /^\/(?![\/\\])[^\s\\]*$/.test(s) ? s : '/');
 export async function clientIp() {
   const h = await headers();
   return (h.get('x-real-ip') || h.get('x-forwarded-for')?.split(',')[0] || 'local').trim();

@@ -13,7 +13,7 @@ const STOP = new Set('và của là một các những cho với không có đư
 const words = (s: string) => new Set(s.toLowerCase().normalize('NFC').split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1 && !STOP.has(w) && !/^\d+$/.test(w)));
 export type Why = 'materials' | 'technique' | 'pattern' | 'craft' | 'near';
 
-export async function kinOf(id: string, take = 4) {
+export async function kinOf(id: string, take = 4, skip?: string) {
   const all = await db.query.products.findMany({ where: and(eq(products.status, 'active'), inArray(products.workshopId, live())), limit: 600, with: { workshop: true, images: { orderBy: (i, { asc }) => asc(i.position), limit: 1 } } });
   const me = all.find((p) => p.id === id) ?? (await db.query.products.findFirst({ where: eq(products.id, id), with: { workshop: true, images: true } }));
   if (!me) return [];
@@ -21,7 +21,7 @@ export async function kinOf(id: string, take = 4) {
   const df = new Map<string, number>();
   for (const b of bag.values()) for (const w of new Set(keys.flatMap((k) => [...b[k]]))) df.set(w, (df.get(w) ?? 0) + 1);
   const idf = (w: string) => Math.log(1 + bag.size / (df.get(w) ?? 1)), mine = bag.get(me.id)!;
-  return all.filter((p) => p.id !== me.id).map((p) => {
+  return all.filter((p) => p.id !== me.id && p.workshopId !== skip).map((p) => {
     const b = bag.get(p.id)!, part = {} as Record<K, number>;
     let s = 0;
     for (const k of keys) {

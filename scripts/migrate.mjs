@@ -29,7 +29,7 @@ async function copyFrom(oldUrl) {
   await old.connect();
   try {
     if (!(await old.query("select to_regclass('cham.users') as t")).rows[0].t) return;
-    const T = ['settings', 'users', 'sessions', 'password_resets', 'notifications', 'images', 'recognitions', 'villages', 'village_managers', 'workshops', 'workshop_members', 'invites', 'artisans', 'products', 'product_images', 'batches', 'passports', 'passport_events', 'scans', 'nfc_tags', 'transfers', 'reports', 'favorites', 'cart_items', 'orders', 'order_items', 'reviews', 'subscriptions', 'payments'];
+    const T = ['settings', 'users', 'sessions', 'password_resets', 'notifications', 'images', 'recognitions', 'villages', 'village_managers', 'workshops', 'workshop_members', 'invites', 'artisans', 'products', 'product_images', 'batches', 'passports', 'passport_events', 'scans', 'nfc_tags', 'transfers', 'reports', 'favorites', 'cart_items', 'orders', 'order_items', 'reviews', 'subscriptions', 'payments', 'claim_requests', 'audits', 'posts', 'comments', 'reactions', 'follows', 'inquiries'];
     const have = (await old.query("select table_name as t from information_schema.tables where table_schema = 'cham'")).rows.map((r) => r.t);
     const miss = have.filter((t) => !T.includes(t) && !['__drizzle_migrations', 'rate_limits'].includes(t));
     if (miss.length) throw new Error(`Chưa biết chép bảng: ${miss.join(', ')}`);

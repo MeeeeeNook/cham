@@ -24,6 +24,7 @@ export const users = pgTable('users', {
   address: text('address'),
   province: text('province'),
   demo: boolean('demo').notNull().default(false),
+  guest: boolean('guest').notNull().default(false), // tài khoản xem thử: xem được hết, không lưu được gì
   createdAt: created(),
 });
 
@@ -63,13 +64,14 @@ export const notifications = pgTable('notifications', {
 export const images = pgTable('images', {
   id: id(),
   ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
+  secret: boolean('secret').notNull().default(false), // ảnh hóa đơn, ảnh báo cáo: chỉ người liên quan mở được
   mime: text('mime').notNull(),
   bytes: bytea('bytes'), // trống khi ảnh nằm ở kho ngoài (R2)
   size: integer('size').notNull(),
   createdAt: created(),
 });
 
-/* ---------- Làng nghề, cơ sở ---------- */
+/* ---------- Làng nghề, xưởng ---------- */
 export const villages = pgTable('villages', {
   id: id(),
   slug: text('slug').notNull().unique(),
@@ -80,6 +82,7 @@ export const villages = pgTable('villages', {
   aboutEn: text('about_en').notNull().default(''),
 });
 
+export type Mile = { year: string; vi: string; en: string };
 export const workshops = pgTable('workshops', {
   id: id(),
   slug: text('slug').notNull().unique(),
@@ -89,6 +92,20 @@ export const workshops = pgTable('workshops', {
   craft: text('craft').notNull(),
   about: text('about').notNull().default(''),
   aboutEn: text('about_en').notNull().default(''),
+  tagline: text('tagline').notNull().default(''),
+  taglineEn: text('tagline_en').notNull().default(''),
+  heritage: text('heritage').notNull().default(''), // nghề có từ khi nào, ghi tự do: "thế kỷ 15", "trước Công nguyên"
+  heritageEn: text('heritage_en').notNull().default(''),
+  gallery: jsonb('gallery').$type<string[]>().notNull().default([]),
+  pending: jsonb('pending').$type<Record<string, unknown> | null>(), // phần chữ xưởng vừa sửa, chờ duyệt
+  timeline: jsonb('timeline').$type<Mile[]>().notNull().default([]),
+  hours: text('hours').notNull().default(''),
+  hoursEn: text('hours_en').notNull().default(''),
+  website: text('website').notNull().default(''),
+  facebook: text('facebook').notNull().default(''),
+  visits: boolean('visits').notNull().default(false),
+  visitNote: text('visit_note').notNull().default(''),
+  visitNoteEn: text('visit_note_en').notNull().default(''),
   address: text('address').notNull(),
   province: text('province').notNull(),
   phone: text('phone').notNull(),
@@ -138,6 +155,7 @@ export const products = pgTable('products', {
   id: id(),
   workshopId: uuid('workshop_id').notNull().references(() => workshops.id, { onDelete: 'cascade' }),
   artisanId: uuid('artisan_id').references(() => artisans.id, { onDelete: 'set null' }),
+  slug: text('slug').unique(),
   name: text('name').notNull(),
   nameEn: text('name_en').notNull().default(''),
   craft: text('craft').notNull(),
@@ -153,6 +171,10 @@ export const products = pgTable('products', {
   patternEn: text('pattern_en').notNull().default(''),
   source: text('source').notNull().default(''), // nguyên liệu lấy từ đâu
   sourceEn: text('source_en').notNull().default(''),
+  origin: text('origin').notNull().default(''), // món này từ đâu ra, có từ bao giờ
+  originEn: text('origin_en').notNull().default(''),
+  usage: text('usage').notNull().default(''),
+  usageEn: text('usage_en').notNull().default(''),
   ocop: smallint('ocop'),
   dimensions: text('dimensions').notNull().default(''),
   dimensionsEn: text('dimensions_en').notNull().default(''),
@@ -168,6 +190,7 @@ export const products = pgTable('products', {
   status: text('status').$type<'draft' | 'pending' | 'rejected' | 'active' | 'archived'>().notNull().default('draft'),
   reviewNote: text('review_note'),
   submittedAt: at('submitted_at'),
+  publishedAt: at('published_at'), // lần đầu lên trang; có rồi thì đường dẫn không đổi nữa
   createdAt: created(),
   updatedAt: at('updated_at').notNull().defaultNow(),
 }, (t) => [index('products_workshop').on(t.workshopId), index('products_status').on(t.status, t.craft)]);
@@ -192,7 +215,7 @@ export const batches = pgTable('batches', {
 
 export type Snapshot = {
   v: 1;
-  product: { name: string; nameEn: string; craft: string; summary: string; summaryEn: string; story: string; materials: string; technique: string; dimensions: string; weight: string; care: string; makingDays: number | null; steps: Step[]; images: string[]; pattern?: string; patternEn?: string; source?: string; sourceEn?: string; ocop?: number | null; storyEn?: string; materialsEn?: string; techniqueEn?: string; dimensionsEn?: string; careEn?: string; stepsEn?: Step[] };
+  product: { name: string; nameEn: string; craft: string; summary: string; summaryEn: string; story: string; materials: string; technique: string; dimensions: string; weight: string; care: string; makingDays: number | null; steps: Step[]; images: string[]; pattern?: string; patternEn?: string; source?: string; sourceEn?: string; ocop?: number | null; storyEn?: string; materialsEn?: string; techniqueEn?: string; dimensionsEn?: string; careEn?: string; stepsEn?: Step[]; origin?: string; originEn?: string; usage?: string; usageEn?: string };
   workshop: { name: string; address: string; province: string; village: string | null };
   artisan: { name: string; title: string; titleEn?: string } | null;
   madeOn: string;
@@ -202,6 +225,7 @@ export const passports = pgTable('passports', {
   id: id(),
   code: text('code').notNull().unique(),
   claimCode: text('claim_code').notNull(),
+  note: text('note').notNull().default(''), // ghi chú riêng của xưởng: ai mua, ngày nào. Không bao giờ hiện cho khách
   serial: integer('serial').notNull(),
   workshopId: uuid('workshop_id').notNull().references(() => workshops.id, { onDelete: 'cascade' }),
   productId: uuid('product_id').notNull().references(() => products.id, { onDelete: 'cascade' }),
@@ -258,9 +282,95 @@ export const transfers = pgTable('transfers', {
   passportId: uuid('passport_id').notNull().references(() => passports.id, { onDelete: 'cascade' }),
   fromUser: uuid('from_user').notNull().references(() => users.id, { onDelete: 'cascade' }),
   message: text('message').notNull().default(''),
+  kind: text('kind').$type<'gift' | 'sale'>().notNull().default('gift'),
   expiresAt: at('expires_at').notNull(),
   usedAt: at('used_at'),
 });
+
+/** Mất mã sở hữu: người giữ món đồ gửi bằng chứng, xưởng xem rồi đồng ý hoặc từ chối. */
+export const claimRequests = pgTable('claim_requests', {
+  id: id(),
+  passportId: uuid('passport_id').notNull().references(() => passports.id, { onDelete: 'cascade' }),
+  workshopId: uuid('workshop_id').notNull().references(() => workshops.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  note: text('note').notNull().default(''),
+  imageId: uuid('image_id').references(() => images.id, { onDelete: 'set null' }),
+  status: text('status').$type<'open' | 'approved' | 'rejected'>().notNull().default('open'),
+  answer: text('answer').notNull().default(''),
+  createdAt: created(),
+  decidedAt: at('decided_at'),
+}, (t) => [index('claim_requests_workshop').on(t.workshopId, t.status)]);
+
+/* ---------- Bài viết, cộng đồng ---------- */
+export type PostKind = 'community' | 'guide' | 'tutorial' | 'travel' | 'tips' | 'story';
+export const posts = pgTable('posts', {
+  id: id(),
+  slug: text('slug').notNull().unique(),
+  kind: text('kind').$type<PostKind>().notNull(),
+  authorId: uuid('author_id').references(() => users.id, { onDelete: 'set null' }),
+  workshopId: uuid('workshop_id').references(() => workshops.id, { onDelete: 'cascade' }),
+  villageId: uuid('village_id').references(() => villages.id, { onDelete: 'set null' }),
+  craft: text('craft').notNull().default(''),
+  title: text('title').notNull(),
+  titleEn: text('title_en').notNull().default(''),
+  excerpt: text('excerpt').notNull().default(''),
+  excerptEn: text('excerpt_en').notNull().default(''),
+  body: text('body').notNull().default(''),
+  bodyEn: text('body_en').notNull().default(''),
+  coverId: uuid('cover_id').references(() => images.id, { onDelete: 'set null' }),
+  tags: jsonb('tags').$type<string[]>().notNull().default([]),
+  status: text('status').$type<'draft' | 'pending' | 'published' | 'rejected' | 'hidden'>().notNull().default('draft'),
+  reviewNote: text('review_note'),
+  featured: boolean('featured').notNull().default(false),
+  views: integer('views').notNull().default(0),
+  demo: boolean('demo').notNull().default(false),
+  publishedAt: at('published_at'),
+  createdAt: created(),
+  updatedAt: at('updated_at').notNull().defaultNow(),
+}, (t) => [index('posts_status').on(t.status, t.kind, t.publishedAt), index('posts_author').on(t.authorId), index('posts_workshop').on(t.workshopId)]);
+
+export const comments = pgTable('comments', {
+  id: id(),
+  postId: uuid('post_id').notNull().references(() => posts.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  body: text('body').notNull(),
+  imageId: uuid('image_id').references(() => images.id, { onDelete: 'set null' }),
+  flags: integer('flags').notNull().default(0), // số lần bị báo xấu
+  hidden: boolean('hidden').notNull().default(false),
+  createdAt: created(),
+}, (t) => [index('comments_post').on(t.postId, t.createdAt)]);
+
+export const reactions = pgTable('reactions', {
+  postId: uuid('post_id').notNull().references(() => posts.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  kind: text('kind').$type<'like' | 'save'>().notNull(),
+  createdAt: created(),
+}, (t) => [primaryKey({ columns: [t.postId, t.userId, t.kind] })]);
+
+export const follows = pgTable('follows', {
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  workshopId: uuid('workshop_id').notNull().references(() => workshops.id, { onDelete: 'cascade' }),
+  createdAt: created(),
+}, (t) => [primaryKey({ columns: [t.userId, t.workshopId] })]);
+
+/** Khách hỏi về món đồ, xin đến thăm, hỏi mua sỉ. Câu hỏi đã trả lời có thể hiện công khai. */
+export const inquiries = pgTable('inquiries', {
+  id: id(),
+  workshopId: uuid('workshop_id').notNull().references(() => workshops.id, { onDelete: 'cascade' }),
+  productId: uuid('product_id').references(() => products.id, { onDelete: 'set null' }),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  kind: text('kind').$type<'question' | 'visit' | 'wholesale'>().notNull(),
+  name: text('name').notNull(),
+  contact: text('contact').notNull().default(''),
+  message: text('message').notNull(),
+  visitOn: date('visit_on'),
+  people: integer('people'),
+  reply: text('reply').notNull().default(''),
+  shown: boolean('shown').notNull().default(false),
+  status: text('status').$type<'new' | 'answered' | 'closed'>().notNull().default('new'),
+  createdAt: created(),
+  answeredAt: at('answered_at'),
+}, (t) => [index('inquiries_workshop').on(t.workshopId, t.status, t.createdAt), index('inquiries_product').on(t.productId)]);
 
 export const reports = pgTable('reports', {
   id: id(),
@@ -380,12 +490,39 @@ export const payments = pgTable('payments', {
 });
 
 /* ---------- Quan hệ ---------- */
+/** Nhật ký quản trị: ai làm gì, lúc nào, vì sao. */
+export const audits = pgTable('audits', {
+  id: id(),
+  actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+  action: text('action').notNull(),
+  target: text('target').notNull().default(''),
+  href: text('href'),
+  detail: text('detail').notNull().default(''),
+  createdAt: created(),
+}, (t) => [index('audits_at').on(t.createdAt)]);
+export const auditRel = relations(audits, ({ one }) => ({ actor: one(users, { fields: [audits.actorId], references: [users.id] }) }));
+export const followRel = relations(follows, ({ one }) => ({ workshop: one(workshops, { fields: [follows.workshopId], references: [workshops.id] }), user: one(users, { fields: [follows.userId], references: [users.id] }) }));
 export const workshopRel = relations(workshops, ({ one, many }) => ({
   village: one(villages, { fields: [workshops.villageId], references: [villages.id] }),
   owner: one(users, { fields: [workshops.ownerId], references: [users.id] }),
   products: many(products), artisans: many(artisans), members: many(members),
 }));
 export const villageRel = relations(villages, ({ many }) => ({ workshops: many(workshops) }));
+export const postRel = relations(posts, ({ one, many }) => ({
+  author: one(users, { fields: [posts.authorId], references: [users.id] }),
+  workshop: one(workshops, { fields: [posts.workshopId], references: [workshops.id] }),
+  village: one(villages, { fields: [posts.villageId], references: [villages.id] }),
+  comments: many(comments),
+}));
+export const commentRel = relations(comments, ({ one }) => ({
+  post: one(posts, { fields: [comments.postId], references: [posts.id] }), user: one(users, { fields: [comments.userId], references: [users.id] }),
+}));
+export const inquiryRel = relations(inquiries, ({ one }) => ({
+  workshop: one(workshops, { fields: [inquiries.workshopId], references: [workshops.id] }), product: one(products, { fields: [inquiries.productId], references: [products.id] }),
+}));
+export const claimRequestRel = relations(claimRequests, ({ one }) => ({
+  passport: one(passports, { fields: [claimRequests.passportId], references: [passports.id] }), user: one(users, { fields: [claimRequests.userId], references: [users.id] }), workshop: one(workshops, { fields: [claimRequests.workshopId], references: [workshops.id] }),
+}));
 export const memberRel = relations(members, ({ one }) => ({
   workshop: one(workshops, { fields: [members.workshopId], references: [workshops.id] }),
   user: one(users, { fields: [members.userId], references: [users.id] }),

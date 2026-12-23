@@ -1,7 +1,11 @@
 import { relations, sql } from 'drizzle-orm';
 import {
-  bigint, boolean, customType, date, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid,
+  bigint, boolean, customType, date, index, integer, jsonb, pgSchema, primaryKey, smallint, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core';
+
+/** Mọi bảng nằm trong schema riêng, nên dùng chung cơ sở dữ liệu với ứng dụng khác cũng không đụng nhau. */
+export const cham = pgSchema('cham');
+const pgTable = cham.table;
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const id = () => uuid('id').primaryKey().defaultRandom();

@@ -1,12 +1,12 @@
 {
-  "id": "b0b48727-3361-45fd-8fc6-72ef68341c6f",
+  "id": "6a3d8a09-3524-4c07-a85c-cccae4f6c3be",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.artisans": {
+    "cham.artisans": {
       "name": "artisans",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -67,6 +67,7 @@
           "name": "artisans_workshop_id_workshops_id_fk",
           "tableFrom": "artisans",
           "tableTo": "workshops",
+          "schemaTo": "cham",
           "columnsFrom": [
             "workshop_id"
           ],
@@ -80,6 +81,7 @@
           "name": "artisans_image_id_images_id_fk",
           "tableFrom": "artisans",
           "tableTo": "images",
+          "schemaTo": "cham",
           "columnsFrom": [
             "image_id"
           ],
@@ -96,9 +98,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.batches": {
+    "cham.batches": {
       "name": "batches",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -180,6 +182,7 @@
           "name": "batches_workshop_id_workshops_id_fk",
           "tableFrom": "batches",
           "tableTo": "workshops",
+          "schemaTo": "cham",
           "columnsFrom": [
             "workshop_id"
           ],
@@ -193,6 +196,7 @@
           "name": "batches_product_id_products_id_fk",
           "tableFrom": "batches",
           "tableTo": "products",
+          "schemaTo": "cham",
           "columnsFrom": [
             "product_id"
           ],
@@ -206,6 +210,7 @@
           "name": "batches_created_by_users_id_fk",
           "tableFrom": "batches",
           "tableTo": "users",
+          "schemaTo": "cham",
           "columnsFrom": [
             "created_by"
           ],
@@ -222,9 +227,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.cart_items": {
+    "cham.cart_items": {
       "name": "cart_items",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "user_id": {
           "name": "user_id",
@@ -258,6 +263,7 @@
           "name": "cart_items_user_id_users_id_fk",
           "tableFrom": "cart_items",
           "tableTo": "users",
+          "schemaTo": "cham",
           "columnsFrom": [
             "user_id"
           ],
@@ -271,6 +277,7 @@
           "name": "cart_items_product_id_products_id_fk",
           "tableFrom": "cart_items",
           "tableTo": "products",
+          "schemaTo": "cham",
           "columnsFrom": [
             "product_id"
           ],
@@ -295,9 +302,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.favorites": {
+    "cham.favorites": {
       "name": "favorites",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "user_id": {
           "name": "user_id",
@@ -325,6 +332,7 @@
           "name": "favorites_user_id_users_id_fk",
           "tableFrom": "favorites",
           "tableTo": "users",
+          "schemaTo": "cham",
           "columnsFrom": [
             "user_id"
           ],
@@ -338,6 +346,7 @@
           "name": "favorites_product_id_products_id_fk",
           "tableFrom": "favorites",
           "tableTo": "products",
+          "schemaTo": "cham",
           "columnsFrom": [
             "product_id"
           ],
@@ -362,9 +371,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.images": {
+    "cham.images": {
       "name": "images",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -411,6 +420,7 @@
           "name": "images_owner_id_users_id_fk",
           "tableFrom": "images",
           "tableTo": "users",
+          "schemaTo": "cham",
           "columnsFrom": [
             "owner_id"
           ],
@@ -427,9 +437,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.invites": {
+    "cham.invites": {
       "name": "invites",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -469,6 +479,7 @@
           "name": "invites_workshop_id_workshops_id_fk",
           "tableFrom": "invites",
           "tableTo": "workshops",
+          "schemaTo": "cham",
           "columnsFrom": [
             "workshop_id"
           ],
@@ -482,6 +493,7 @@
           "name": "invites_used_by_users_id_fk",
           "tableFrom": "invites",
           "tableTo": "users",
+          "schemaTo": "cham",
           "columnsFrom": [
             "used_by"
           ],
@@ -498,9 +510,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.workshop_members": {
+    "cham.workshop_members": {
       "name": "workshop_members",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "workshop_id": {
           "name": "workshop_id",
@@ -550,6 +562,7 @@
           "name": "workshop_members_workshop_id_workshops_id_fk",
           "tableFrom": "workshop_members",
           "tableTo": "workshops",
+          "schemaTo": "cham",
           "columnsFrom": [
             "workshop_id"
           ],
@@ -563,6 +576,7 @@
           "name": "workshop_members_user_id_users_id_fk",
           "tableFrom": "workshop_members",
           "tableTo": "users",
+          "schemaTo": "cham",
           "columnsFrom": [
             "user_id"
           ],
@@ -587,9 +601,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.nfc_tags": {
+    "cham.nfc_tags": {
       "name": "nfc_tags",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -651,6 +665,7 @@
           "name": "nfc_tags_passport_id_passports_id_fk",
           "tableFrom": "nfc_tags",
           "tableTo": "passports",
+          "schemaTo": "cham",
           "columnsFrom": [
             "passport_id"
           ],
@@ -664,6 +679,7 @@
           "name": "nfc_tags_workshop_id_workshops_id_fk",
           "tableFrom": "nfc_tags",
           "tableTo": "workshops",
+          "schemaTo": "cham",
           "columnsFrom": [
             "workshop_id"
           ],
@@ -695,9 +711,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.notifications": {
+    "cham.notifications": {
       "name": "notifications",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -773,6 +789,7 @@
           "name": "notifications_user_id_users_id_fk",
           "tableFrom": "notifications",
           "tableTo": "users",
+          "schemaTo": "cham",
           "columnsFrom": [
             "user_id"
           ],
@@ -789,9 +806,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.order_items": {
+    "cham.order_items": {
       "name": "order_items",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -853,6 +870,7 @@
           "name": "order_items_order_id_orders_id_fk",
           "tableFrom": "order_items",
           "tableTo": "orders",
+          "schemaTo": "cham",
           "columnsFrom": [
             "order_id"
           ],
@@ -866,6 +884,7 @@
           "name": "order_items_product_id_products_id_fk",
           "tableFrom": "order_items",
           "tableTo": "products",
+          "schemaTo": "cham",
           "columnsFrom": [
             "product_id"
           ],
@@ -882,9 +901,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.orders": {
+    "cham.orders": {
       "name": "orders",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -1072,6 +1091,7 @@
           "name": "orders_buyer_id_users_id_fk",
           "tableFrom": "orders",
           "tableTo": "users",
+          "schemaTo": "cham",
           "columnsFrom": [
             "buyer_id"
           ],
@@ -1085,6 +1105,7 @@
           "name": "orders_workshop_id_workshops_id_fk",
           "tableFrom": "orders",
           "tableTo": "workshops",
+          "schemaTo": "cham",
           "columnsFrom": [
             "workshop_id"
           ],
@@ -1109,9 +1130,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.passport_events": {
+    "cham.passport_events": {
       "name": "passport_events",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -1121,7 +1142,7 @@
           "identity": {
             "type": "always",
             "name": "passport_events_id_seq",
-            "schema": "public",
+            "schema": "cham",
             "increment": "1",
             "startWith": "1",
             "minValue": "1",
@@ -1202,6 +1223,7 @@
           "name": "passport_events_passport_id_passports_id_fk",
           "tableFrom": "passport_events",
           "tableTo": "passports",
+          "schemaTo": "cham",
           "columnsFrom": [
             "passport_id"
           ],
@@ -1215,6 +1237,7 @@
           "name": "passport_events_actor_id_users_id_fk",
           "tableFrom": "passport_events",
           "tableTo": "users",
+          "schemaTo": "cham",
           "columnsFrom": [
             "actor_id"
           ],
@@ -1231,9 +1254,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.passports": {
+    "cham.passports": {
       "name": "passports",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -1408,6 +1431,7 @@
           "name": "passports_workshop_id_workshops_id_fk",
           "tableFrom": "passports",
           "tableTo": "workshops",
+          "schemaTo": "cham",
           "columnsFrom": [
             "workshop_id"
           ],
@@ -1421,6 +1445,7 @@
           "name": "passports_product_id_products_id_fk",
           "tableFrom": "passports",
           "tableTo": "products",
+          "schemaTo": "cham",
           "columnsFrom": [
             "product_id"
           ],
@@ -1434,6 +1459,7 @@
           "name": "passports_batch_id_batches_id_fk",
           "tableFrom": "passports",
           "tableTo": "batches",
+          "schemaTo": "cham",
           "columnsFrom": [
             "batch_id"
           ],
@@ -1447,6 +1473,7 @@
           "name": "passports_owner_id_users_id_fk",
           "tableFrom": "passports",
           "tableTo": "users",
+          "schemaTo": "cham",
           "columnsFrom": [
             "owner_id"
           ],
@@ -1471,9 +1498,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.password_resets": {
+    "cham.password_resets": {
       "name": "password_resets",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -1506,6 +1533,7 @@
           "name": "password_resets_user_id_users_id_fk",
           "tableFrom": "password_resets",
           "tableTo": "users",
+          "schemaTo": "cham",
           "columnsFrom": [
             "user_id"
           ],
@@ -1522,9 +1550,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.product_images": {
+    "cham.product_images": {
       "name": "product_images",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "product_id": {
           "name": "product_id",
@@ -1552,6 +1580,7 @@
           "name": "product_images_product_id_products_id_fk",
           "tableFrom": "product_images",
           "tableTo": "products",
+          "schemaTo": "cham",
           "columnsFrom": [
             "product_id"
           ],
@@ -1565,6 +1594,7 @@
           "name": "product_images_image_id_images_id_fk",
           "tableFrom": "product_images",
           "tableTo": "images",
+          "schemaTo": "cham",
           "columnsFrom": [
             "image_id"
           ],
@@ -1589,9 +1619,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.products": {
+    "cham.products": {
       "name": "products",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -1785,6 +1815,7 @@
           "name": "products_workshop_id_workshops_id_fk",
           "tableFrom": "products",
           "tableTo": "workshops",
+          "schemaTo": "cham",
           "columnsFrom": [
             "workshop_id"
           ],
@@ -1798,6 +1829,7 @@
           "name": "products_artisan_id_artisans_id_fk",
           "tableFrom": "products",
           "tableTo": "artisans",
+          "schemaTo": "cham",
           "columnsFrom": [
             "artisan_id"
           ],
@@ -1814,9 +1846,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.rate_limits": {
+    "cham.rate_limits": {
       "name": "rate_limits",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "key": {
           "name": "key",
@@ -1846,9 +1878,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.reports": {
+    "cham.reports": {
       "name": "reports",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -1957,6 +1989,7 @@
           "name": "reports_passport_id_passports_id_fk",
           "tableFrom": "reports",
           "tableTo": "passports",
+          "schemaTo": "cham",
           "columnsFrom": [
             "passport_id"
           ],
@@ -1970,6 +2003,7 @@
           "name": "reports_workshop_id_workshops_id_fk",
           "tableFrom": "reports",
           "tableTo": "workshops",
+          "schemaTo": "cham",
           "columnsFrom": [
             "workshop_id"
           ],
@@ -1983,6 +2017,7 @@
           "name": "reports_reporter_id_users_id_fk",
           "tableFrom": "reports",
           "tableTo": "users",
+          "schemaTo": "cham",
           "columnsFrom": [
             "reporter_id"
           ],
@@ -1996,6 +2031,7 @@
           "name": "reports_image_id_images_id_fk",
           "tableFrom": "reports",
           "tableTo": "images",
+          "schemaTo": "cham",
           "columnsFrom": [
             "image_id"
           ],
@@ -2012,9 +2048,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.reviews": {
+    "cham.reviews": {
       "name": "reviews",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -2105,6 +2141,7 @@
           "name": "reviews_product_id_products_id_fk",
           "tableFrom": "reviews",
           "tableTo": "products",
+          "schemaTo": "cham",
           "columnsFrom": [
             "product_id"
           ],
@@ -2118,6 +2155,7 @@
           "name": "reviews_order_id_orders_id_fk",
           "tableFrom": "reviews",
           "tableTo": "orders",
+          "schemaTo": "cham",
           "columnsFrom": [
             "order_id"
           ],
@@ -2131,6 +2169,7 @@
           "name": "reviews_user_id_users_id_fk",
           "tableFrom": "reviews",
           "tableTo": "users",
+          "schemaTo": "cham",
           "columnsFrom": [
             "user_id"
           ],
@@ -2147,9 +2186,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.scans": {
+    "cham.scans": {
       "name": "scans",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -2159,7 +2198,7 @@
           "identity": {
             "type": "always",
             "name": "scans_id_seq",
-            "schema": "public",
+            "schema": "cham",
             "increment": "1",
             "startWith": "1",
             "minValue": "1",
@@ -2261,6 +2300,7 @@
           "name": "scans_passport_id_passports_id_fk",
           "tableFrom": "scans",
           "tableTo": "passports",
+          "schemaTo": "cham",
           "columnsFrom": [
             "passport_id"
           ],
@@ -2274,6 +2314,7 @@
           "name": "scans_workshop_id_workshops_id_fk",
           "tableFrom": "scans",
           "tableTo": "workshops",
+          "schemaTo": "cham",
           "columnsFrom": [
             "workshop_id"
           ],
@@ -2290,9 +2331,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.sessions": {
+    "cham.sessions": {
       "name": "sessions",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -2349,6 +2390,7 @@
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
           "tableTo": "users",
+          "schemaTo": "cham",
           "columnsFrom": [
             "user_id"
           ],
@@ -2365,9 +2407,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.settings": {
+    "cham.settings": {
       "name": "settings",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "key": {
           "name": "key",
@@ -2390,9 +2432,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.subscriptions": {
+    "cham.subscriptions": {
       "name": "subscriptions",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -2480,6 +2522,7 @@
           "name": "subscriptions_workshop_id_workshops_id_fk",
           "tableFrom": "subscriptions",
           "tableTo": "workshops",
+          "schemaTo": "cham",
           "columnsFrom": [
             "workshop_id"
           ],
@@ -2504,9 +2547,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.transfers": {
+    "cham.transfers": {
       "name": "transfers",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -2552,6 +2595,7 @@
           "name": "transfers_passport_id_passports_id_fk",
           "tableFrom": "transfers",
           "tableTo": "passports",
+          "schemaTo": "cham",
           "columnsFrom": [
             "passport_id"
           ],
@@ -2565,6 +2609,7 @@
           "name": "transfers_from_user_users_id_fk",
           "tableFrom": "transfers",
           "tableTo": "users",
+          "schemaTo": "cham",
           "columnsFrom": [
             "from_user"
           ],
@@ -2581,9 +2626,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.users": {
+    "cham.users": {
       "name": "users",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -2680,9 +2725,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.villages": {
+    "cham.villages": {
       "name": "villages",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -2739,9 +2784,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.workshops": {
+    "cham.workshops": {
       "name": "workshops",
-      "schema": "",
+      "schema": "cham",
       "columns": {
         "id": {
           "name": "id",
@@ -2869,6 +2914,7 @@
           "name": "workshops_owner_id_users_id_fk",
           "tableFrom": "workshops",
           "tableTo": "users",
+          "schemaTo": "cham",
           "columnsFrom": [
             "owner_id"
           ],
@@ -2882,6 +2928,7 @@
           "name": "workshops_village_id_villages_id_fk",
           "tableFrom": "workshops",
           "tableTo": "villages",
+          "schemaTo": "cham",
           "columnsFrom": [
             "village_id"
           ],
@@ -2895,6 +2942,7 @@
           "name": "workshops_cover_id_images_id_fk",
           "tableFrom": "workshops",
           "tableTo": "images",
+          "schemaTo": "cham",
           "columnsFrom": [
             "cover_id"
           ],
@@ -2921,7 +2969,9 @@
     }
   },
   "enums": {},
-  "schemas": {},
+  "schemas": {
+    "cham": "cham"
+  },
   "sequences": {},
   "roles": {},
   "policies": {},

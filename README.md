@@ -54,3 +54,5 @@ tests          crypto.test.ts (vector chuẩn), e2e.mjs (chạy hết luồng tr
 npm test
 BASE=http://localhost:3000 SETUP_TOKEN=... node tests/e2e.mjs   # cần cơ sở dữ liệu trống
 ```
+
+Mọi bảng nằm trong schema Postgres tên `cham`, nên có thể dùng chung một cơ sở dữ liệu với ứng dụng khác mà không đụng nhau.

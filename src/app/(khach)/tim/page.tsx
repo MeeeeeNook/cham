@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { and, asc, desc, eq, exists, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { Icon } from '@/components/icon';
 import { Bar, Empty, Pager, ProductCard } from '@/components/ui';
 import { db, products, workshops } from '@/db';
@@ -13,7 +13,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const url = (o: Record<string, string>) => '/tim?' + new URLSearchParams(Object.entries({ q, nghe, xep, ...o }).filter(([, v]) => v)).toString();
   const rows = await db.query.products.findMany({
     where: and(eq(products.status, 'active'), inArray(products.workshopId, live()), isCraft(nghe) ? eq(products.craft, nghe) : undefined,
-      q ? or(ilike(products.name, like(q)), ilike(products.materials, like(q)), ilike(products.summary, like(q)), exists(db.select({ x: sql`1` }).from(workshops).where(and(eq(workshops.id, products.workshopId), ilike(workshops.name, like(q)))))) : undefined),
+      q ? or(ilike(products.name, like(q)), ilike(products.materials, like(q)), ilike(products.summary, like(q)), inArray(products.workshopId, db.select({ id: workshops.id }).from(workshops).where(ilike(workshops.name, like(q))))) : undefined),
     orderBy: xep === 're' ? [sql`${products.price} asc nulls last`, asc(products.id)] : xep === 'dat' ? [sql`${products.price} desc nulls last`, asc(products.id)] : [desc(products.createdAt), asc(products.id)],
     limit: N + 1, offset: (page - 1) * N, with: { images: { orderBy: (i, { asc }) => asc(i.position), limit: 1 }, workshop: true },
   });

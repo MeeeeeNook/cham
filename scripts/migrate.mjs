@@ -17,7 +17,7 @@ if (!url) {
 const client = new pg.Client({ connectionString: url });
 await client.connect();
 await client.query('select pg_advisory_lock(727001)');
-await migrate(drizzle(client), { migrationsFolder: './drizzle' });
+await migrate(drizzle(client), { migrationsFolder: './drizzle', migrationsSchema: 'cham' });
 await client.query('select pg_advisory_unlock(727001)');
 await client.end();
 console.log('[migrate] Cơ sở dữ liệu đã cập nhật.');

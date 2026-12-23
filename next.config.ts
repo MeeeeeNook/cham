@@ -5,7 +5,7 @@ const config: NextConfig = {
   outputFileTracingIncludes: { '/quan-tri/so-tay': ['./docs/so-tay-van-hanh.pdf'], '/quan-tri/cai-dat': ['./public/mau/*.jpg'] },
   experimental: { serverActions: { bodySizeLimit: '1mb' } },
   async rewrites() {
-    return { beforeFiles: [{ source: '/', destination: '/gioi-thieu.html' }], afterFiles: [], fallback: [] };
+    return { beforeFiles: [{ source: '/hoi-dong', destination: '/gioi-thieu.html' }], afterFiles: [], fallback: [] };
   },
   async headers() {
     return [

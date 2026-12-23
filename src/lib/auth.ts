@@ -4,6 +4,7 @@ import { cookies, headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { db, members, sessions, users, workshops } from '@/db';
+import { L } from '@/lib/fmt';
 import { Oops, sha, token } from './util';
 
 const COOKIE = 'cham_s';
@@ -47,7 +48,7 @@ export async function pageUser(back: string) {
 /** Dùng trong hành động. */
 export async function actUser() {
   const u = await getUser();
-  if (!u) throw new Oops('Phiên đăng nhập đã hết. Đăng nhập lại rồi thử tiếp.');
+  if (!u) throw new Oops(L('Phiên đăng nhập đã hết. Đăng nhập lại rồi thử tiếp.', 'Your session has ended. Sign in again to continue.'));
   return u;
 }
 export async function pageAdmin() {

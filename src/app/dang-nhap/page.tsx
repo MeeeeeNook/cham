@@ -5,9 +5,12 @@ import { Auth } from '@/components/auth';
 import { Field, Form, Password, Submit } from '@/components/client';
 import { getUser, safeNext } from '@/lib/auth';
 import { one, type SP } from '@/lib/query';
-export const metadata = { title: 'Đăng nhập' };
+import { getF, meta } from '@/lib/lang';
+export const generateMetadata = meta('Đăng nhập', 'Sign in');
 export default async function Page({ searchParams }: { searchParams: SP }) {
+  const { t } = await getF();
   const tiep = safeNext(one((await searchParams).tiep));
+  const shop = tiep.startsWith('/xuong');
   if (await getUser()) redirect(tiep);
-  return <Auth title="Đăng nhập" foot={<><p>Chưa có tài khoản? <Link className="link b" href={`/dang-ky?tiep=${encodeURIComponent(tiep)}`}>Đăng ký</Link></p><Link className="muted small" style={{ padding: 10 }} href="/kham-pha">Xem trước, đăng nhập sau</Link></>}><Form action={login} hidden={{ tiep }}><Field label="Số điện thoại hoặc email" name="contact" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} /><Password label="Mật khẩu" name="password" autoComplete="current-password" /><Link className="link small" style={{ justifySelf: 'end', padding: '6px 0' }} href="/quen-mat-khau">Quên mật khẩu?</Link><Submit busy="Đang vào…">Đăng nhập</Submit></Form></Auth>;
+  return <Auth title={shop ? t('Cổng cơ sở', 'Workshop portal') : t('Đăng nhập', 'Sign in')} text={shop ? t('Dùng chung một tài khoản với trang mua hàng.', 'The same account works for shopping too.') : undefined} foot={<><p>{t('Chưa có tài khoản?', 'No account yet?')} <Link className="link b" href={`/dang-ky?tiep=${encodeURIComponent(tiep)}`}>{t('Đăng ký', 'Sign up')}</Link></p><Link className="muted small" style={{ padding: 10 }} href="/kham-pha">{t('Xem trước, đăng nhập sau', 'Look around first')}</Link></>}><Form action={login} hidden={{ tiep }}><Field label={t('Số điện thoại hoặc email', 'Phone number or email')} name="contact" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} /><Password label={t('Mật khẩu', 'Password')} name="password" autoComplete="current-password" /><Link className="link small" style={{ justifySelf: 'end', padding: '6px 0' }} href="/quen-mat-khau">{t('Quên mật khẩu?', 'Forgot password?')}</Link><Submit busy={t('Đang vào…', 'Signing in…')}>{t('Đăng nhập', 'Sign in')}</Submit></Form></Auth>;
 }

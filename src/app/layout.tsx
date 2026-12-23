@@ -6,6 +6,8 @@ import '@fontsource-variable/phudu';
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { LangProvider } from '@/components/lang';
+import { getLang } from '@/lib/lang';
 
 export const dynamic = 'force-dynamic';
 const site = process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:3000');
@@ -18,6 +20,7 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#f3f5fa' };
-export default function Root({ children }: { children: ReactNode }) {
-  return <html lang="vi"><body>{children}</body></html>;
+export default async function Root({ children }: { children: ReactNode }) {
+  const lang = await getLang();
+  return <html lang={lang}><body><LangProvider lang={lang}>{children}</LangProvider></body></html>;
 }

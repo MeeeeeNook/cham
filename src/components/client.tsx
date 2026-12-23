@@ -4,15 +4,18 @@ import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react';
 import type { Result } from '@/lib/act';
 import { Icon } from './icon';
+import { useF } from './lang';
 
 type Action = (fd: FormData) => Promise<Result>;
 const Busy = createContext(false);
 
 export function Back({ href }: { href: string }) {
+  const { t } = useF();
   const router = useRouter();
-  return <Link className="ic" href={href} aria-label="Quay lại" onClick={(e) => { if (window.history.length > 1 && document.referrer.startsWith(location.origin)) { e.preventDefault(); router.back(); } }}><Icon n="back" /></Link>;
+  return <Link className="ic" href={href} aria-label={t('Quay lại', 'Back')} onClick={(e) => { if (window.history.length > 1 && document.referrer.startsWith(location.origin)) { e.preventDefault(); router.back(); } }}><Icon n="back" /></Link>;
 }
 export function Form({ action, children, className = 'stack', reset, onDone, hidden }: { action: Action; children: ReactNode; className?: string; reset?: boolean; onDone?: (r: Result) => void; hidden?: Record<string, string> }) {
+  const { t } = useF();
   const [res, setRes] = useState<Result>({});
   const [busy, start] = useTransition();
   const box = useRef<HTMLDivElement>(null);
@@ -30,7 +33,7 @@ export function Form({ action, children, className = 'stack', reset, onDone, hid
         else { if (reset) form.reset(); onDone?.(r); }
       } catch (err) {
         if (err && typeof err === 'object' && 'digest' in err) throw err;
-        setRes({ error: 'Mất kết nối nên chưa gửi được. Kiểm tra mạng rồi bấm lại.' });
+        setRes({ error: t('Mất kết nối nên chưa gửi được. Kiểm tra mạng rồi bấm lại.', 'You are offline, so nothing was sent. Check your connection and try again.') });
       }
     });
   }
@@ -44,9 +47,10 @@ export function Form({ action, children, className = 'stack', reset, onDone, hid
     </Busy.Provider>
   );
 }
-export function Submit({ children, className = 'btn full', busy: text = 'Đang gửi…', name, value }: { children: ReactNode; className?: string; busy?: string; name?: string; value?: string }) {
+export function Submit({ children, className = 'btn full', busy: text, name, value }: { children: ReactNode; className?: string; busy?: string; name?: string; value?: string }) {
+  const { t } = useF();
   const busy = useContext(Busy);
-  return <button className={className} disabled={busy} name={name} value={value}>{busy ? text : children}</button>;
+  return <button className={className} disabled={busy} name={name} value={value}>{busy ? text ?? t('Đang gửi…', 'Sending…') : children}</button>;
 }
 /** Nút bấm một lần, kết quả hiện ngay dưới nút. */
 export function ActButton({ action, hidden, children, className = 'btn full', label }: { action: Action; hidden: Record<string, string>; children: ReactNode; className?: string; label?: string }) {
@@ -60,6 +64,7 @@ export function ActButton({ action, hidden, children, className = 'btn full', la
   );
 }
 export function Sheet({ trigger, title, children, className = 'btn alt full', label }: { trigger: ReactNode; title: string; children: ReactNode; className?: string; label?: string }) {
+  const { t } = useF();
   const ref = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const path = usePathname();
@@ -68,19 +73,20 @@ export function Sheet({ trigger, title, children, className = 'btn alt full', la
     <>
       <button type="button" className={className} aria-label={label} onClick={() => { setOpen(true); ref.current?.showModal(); }}>{trigger}</button>
       <dialog ref={ref} className="sheet" onClose={() => setOpen(false)} onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}>
-        {open && <div><div className="between"><h2>{title}</h2><button type="button" className="ic" aria-label="Đóng" onClick={() => ref.current?.close()}><Icon n="cross" /></button></div>{children}</div>}
+        {open && <div><div className="between"><h2>{title}</h2><button type="button" className="ic" aria-label={t('Đóng', 'Close')} onClick={() => ref.current?.close()}><Icon n="cross" /></button></div>{children}</div>}
       </dialog>
     </>
   );
 }
 export function Field({ label, name, hint, area, optional, voice, ...p }: { label: string; name: string; hint?: string; area?: boolean; optional?: boolean; voice?: boolean } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'name'> & { rows?: number }) {
+  const { t } = useF();
   const id = useId();
   const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const common = { id, name, className: 'in', 'aria-describedby': hint ? id + 'h' : undefined } as const;
   const { rows, ...rest } = p;
   return (
     <div className="field">
-      <label htmlFor={id} className="legend">{label}{optional && <span className="muted" style={{ fontWeight: 400 }}> (không bắt buộc)</span>}</label>
+      <label htmlFor={id} className="legend">{label}{optional && <span className="muted" style={{ fontWeight: 400 }}> {t('(không bắt buộc)', '(optional)')}</span>}</label>
       <div className="inwrap">
         {area ? <textarea ref={ref} {...common} rows={rows ?? 4} {...(rest as object)} /> : <input ref={ref} {...common} {...rest} />}
         {voice && <Voice target={ref} />}
@@ -90,12 +96,13 @@ export function Field({ label, name, hint, area, optional, voice, ...p }: { labe
   );
 }
 export function Password({ label, name, hint, autoComplete }: { label: string; name: string; hint?: string; autoComplete: string }) {
+  const { t } = useF();
   const id = useId();
   const [show, setShow] = useState(false);
   return (
     <div className="field"><label htmlFor={id} className="legend">{label}</label>
       <div className="inwrap"><input id={id} name={name} className="in" type={show ? 'text' : 'password'} autoComplete={autoComplete} autoCapitalize="none" style={{ paddingRight: 64 }} />
-        <button type="button" className="ic small b" style={{ width: 56 }} onClick={() => setShow(!show)} aria-pressed={show}>{show ? 'Ẩn' : 'Hiện'}</button></div>
+        <button type="button" className="ic small b" style={{ width: 56 }} onClick={() => setShow(!show)} aria-pressed={show}>{show ? t('Ẩn', 'Hide') : t('Hiện', 'Show')}</button></div>
       {hint && <small>{hint}</small>}</div>
   );
 }
@@ -112,6 +119,7 @@ export function Select({ label, name, options, hint, empty, ...p }: { label: str
 /* ---------- Nói thành chữ ---------- */
 type Rec = { lang: string; interimResults: boolean; continuous: boolean; start(): void; stop(): void; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; onerror: () => void };
 function Voice({ target }: { target: React.RefObject<(HTMLInputElement & HTMLTextAreaElement) | null> }) {
+  const { t } = useF();
   const [on, setOn] = useState(false);
   const [has, setHas] = useState(false);
   const rec = useRef<Rec | null>(null);
@@ -128,7 +136,7 @@ function Voice({ target }: { target: React.RefObject<(HTMLInputElement & HTMLTex
     r.onend = r.onerror = () => setOn(false);
     rec.current = r; r.start(); setOn(true);
   }
-  return <button type="button" className="ic" onClick={toggle} aria-pressed={on} aria-label={on ? 'Dừng ghi' : 'Nói để nhập'} style={on ? { background: 'var(--son)', color: '#fff' } : { color: 'var(--cham-m)' }}><Icon n="mic" /></button>;
+  return <button type="button" className="ic" onClick={toggle} aria-pressed={on} aria-label={on ? t('Dừng ghi', 'Stop') : t('Nói để nhập', 'Speak to type')} style={on ? { background: 'var(--son)', color: '#fff' } : { color: 'var(--cham-m)' }}><Icon n="mic" /></button>;
 }
 
 /* ---------- Ảnh ---------- */
@@ -147,6 +155,7 @@ export async function shrink(file: File, max = 1400): Promise<Blob> {
   } finally { URL.revokeObjectURL(url); }
 }
 export function Images({ name, initial = [], max = 6, label, hint }: { name: string; initial?: string[]; max?: number; label: string; hint?: string }) {
+  const { t } = useF();
   const [ids, setIds] = useState(initial);
   const [busy, setBusy] = useState(0);
   const [err, setErr] = useState('');
@@ -161,37 +170,40 @@ export function Images({ name, initial = [], max = 6, label, hint }: { name: str
         const j = await r.json();
         if (!r.ok) throw new Error(j.error);
         setIds((v) => [...v, j.id]);
-      } catch (e) { setErr(e instanceof Error && /[ạ-ỹ]/i.test(e.message) ? e.message : 'Không tải được ảnh này. Thử ảnh khác hoặc kiểm tra mạng.'); }
+      } catch (e) { setErr(e instanceof Error && e.name === 'Error' && e.message.length > 12 ? e.message : t('Không tải được ảnh này. Thử ảnh khác hoặc kiểm tra mạng.', 'This photo did not upload. Try another, or check your connection.')); }
       setBusy((n) => n - 1);
     }
   }
   return (
     <div className="field"><span>{label}</span>
       <div className="pics">
-        {ids.map((id) => <div key={id}><img src={`/anh/${id}`} alt="" /><input type="hidden" name={name} value={id} /><button type="button" className="x" aria-label="Bỏ ảnh này" onClick={() => setIds(ids.filter((x) => x !== id))}>×</button></div>)}
-        {ids.length < max && <label className={`add ${busy ? 'busy' : ''}`}><Icon n="camera" />{busy ? 'Đang tải…' : 'Thêm ảnh'}<input type="file" accept="image/*" multiple={max > 1} className="sr" disabled={busy > 0} onChange={(e) => { add(e.target.files); e.target.value = ''; }} /></label>}
+        {ids.map((id) => <div key={id}><img src={`/anh/${id}`} alt="" /><input type="hidden" name={name} value={id} /><button type="button" className="x" aria-label={t('Bỏ ảnh này', 'Remove this photo')} onClick={() => setIds(ids.filter((x) => x !== id))}>×</button></div>)}
+        {ids.length < max && <label className={`add ${busy ? 'busy' : ''}`}><Icon n="camera" />{busy ? t('Đang tải…', 'Uploading…') : t('Thêm ảnh', 'Add photo')}<input type="file" accept="image/*" multiple={max > 1} className="sr" disabled={busy > 0} onChange={(e) => { add(e.target.files); e.target.value = ''; }} /></label>}
       </div>
       {err && <p className="msg err">{err}</p>}{hint && <small>{hint}</small>}</div>
   );
 }
 
 /* ---------- Linh tinh ---------- */
-export function Copy({ text, children = 'Chép', className = 'btn alt sm' }: { text: string; children?: ReactNode; className?: string }) {
+export function Copy({ text, children, className = 'btn alt sm' }: { text: string; children?: ReactNode; className?: string }) {
+  const { t } = useF();
   const [done, setDone] = useState(false);
-  return <button type="button" className={className} onClick={async () => { try { await navigator.clipboard.writeText(text); } catch { prompt('Chép nội dung này:', text); } setDone(true); setTimeout(() => setDone(false), 1800); }}>{done ? 'Đã chép' : children}</button>;
+  return <button type="button" className={className} onClick={async () => { try { await navigator.clipboard.writeText(text); } catch { prompt('Chép nội dung này:', text); } setDone(true); setTimeout(() => setDone(false), 1800); }}>{done ? t('Đã chép', 'Copied') : children ?? t('Chép', 'Copy')}</button>;
 }
 export function Share({ title, path, className = 'ic', children }: { title: string; path?: string; className?: string; children?: ReactNode }) {
+  const { t } = useF();
   const [done, setDone] = useState(false);
-  return <button type="button" className={className} aria-label="Chia sẻ" onClick={async () => {
+  return <button type="button" className={className} aria-label={t('Chia sẻ', 'Share')} onClick={async () => {
     const url = path ? new URL(path, location.origin).href : location.href.split('?')[0];
     if (navigator.share) { try { await navigator.share({ title, url }); } catch {} return; }
     await navigator.clipboard?.writeText(url); setDone(true); setTimeout(() => setDone(false), 1800);
-  }}>{done ? <span className="small b">Đã chép</span> : children ?? <Icon n="share" />}</button>;
+  }}>{done ? <span className="small b">{t('Đã chép', 'Copied')}</span> : children ?? <Icon n="share" />}</button>;
 }
 export function Qty({ name = 'qty', max, value = 1 }: { name?: string; max: number; value?: number }) {
+  const { t } = useF();
   const [n, setN] = useState(value);
   const set = (v: number) => setN(Math.min(max, Math.max(1, v || 1)));
-  return <span className="stepper"><button type="button" aria-label="Bớt" onClick={() => set(n - 1)}>−</button><input name={name} inputMode="numeric" aria-label="Số lượng" value={n} onChange={(e) => set(parseInt(e.target.value.replace(/\D/g, ''), 10))} /><button type="button" aria-label="Thêm" onClick={() => set(n + 1)}>+</button></span>;
+  return <span className="stepper"><button type="button" aria-label={t('Bớt', 'Less')} onClick={() => set(n - 1)}>−</button><input name={name} inputMode="numeric" aria-label={t('Số lượng', 'Quantity')} value={n} onChange={(e) => set(parseInt(e.target.value.replace(/\D/g, ''), 10))} /><button type="button" aria-label={t('Thêm', 'More')} onClick={() => set(n + 1)}>+</button></span>;
 }
 export function Tabs({ items, label }: { items: { href: string; icon: string; text: string; main?: boolean; badge?: number; exact?: boolean }[]; label: string }) {
   const path = usePathname();

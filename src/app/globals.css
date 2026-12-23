@@ -50,6 +50,7 @@ body:has(.stickybuy) .tabs a.main i{width:auto;height:auto;margin:0;background:n
 .btn:active{background:var(--cham-d)} .btn[disabled]{opacity:.55}
 .btn.alt{background:var(--wash);color:var(--cham)} .btn.alt:active{background:var(--wash2)}
 .btn.bad{background:var(--son-bg);color:var(--son-d)} .btn.sm{min-height:44px;padding:8px 14px;font-size:15px} .btn.full{width:100%}
+.btn.ghost{background:rgba(255,255,255,.16)} .btn.ghost:active{background:rgba(255,255,255,.28)}
 .btns{display:flex;gap:10px} .btns>*{flex:1} .btns form{display:contents} .btns form .btn{flex:1}
 .field{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)} .field>span,.legend{font-weight:600;font-size:15px} .field>small,.hint{font-size:13.5px;line-height:1.45;color:var(--ink3);font-weight:400}
 .in{width:100%;min-height:50px;padding:12px 14px;border:1px solid #b9c3da;border-radius:12px;background:#fff;font-size:16px;appearance:none}
@@ -99,6 +100,17 @@ details.fold{background:var(--card);border-radius:16px;padding:0 16px} details.f
 dialog.sheet{border:0;padding:0;margin:auto 0 0;width:100%;max-width:100%;border-radius:20px 20px 0 0;color:inherit;max-height:88dvh;overflow:auto} dialog.sheet::backdrop{background:rgba(17,26,69,.5)} dialog.sheet>div{padding:22px var(--pad) calc(20px + var(--sab));display:grid;gap:14px;max-width:560px;margin:0 auto}
 @media (prefers-reduced-motion:no-preference){dialog.sheet[open]{animation:up .22s cubic-bezier(.2,.8,.3,1)} @keyframes up{from{translate:0 40%}}}
 
+/* màn chào, từng bước */
+.ob{min-height:100dvh;display:grid;grid-template-rows:auto 1fr auto;gap:18px;max-width:520px;margin:0 auto;padding:calc(var(--sat) + 14px) var(--pad) calc(var(--sab) + 18px)}
+.ob-body{display:grid;align-content:center;gap:16px;grid-template-columns:minmax(0,1fr)} .ob-body h1{font-size:31px} .ob-body>p{font-size:17px;color:var(--ink2)}
+.ob-pic{position:relative;border-radius:24px;overflow:hidden;aspect-ratio:1;max-height:44dvh;width:100%} .ob-pic img{width:100%;height:100%;object-fit:cover} .ob-stamp{position:absolute;right:16px;bottom:16px;width:104px;rotate:-14deg}
+.ob-list{display:grid;gap:11px} .ob-list li{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start} .tick{width:26px;height:26px;border-radius:50%;background:var(--ok-bg);color:var(--ok);display:grid;place-items:center}
+.ob-dots{display:flex;justify-content:center} .ob-dots button{width:32px;height:32px;border:0;background:none;display:grid;place-items:center;padding:0} .ob-dots button::before{content:'';width:8px;height:8px;border-radius:4px;background:var(--wash2)} .ob-dots button[aria-current]::before{width:22px;background:var(--cham)}
+@media (prefers-reduced-motion:no-preference){.ob-body{animation:obin .28s cubic-bezier(.2,.8,.3,1)} @keyframes obin{from{opacity:0;translate:18px 0}} .ob-stamp{animation:stamp .4s .3s cubic-bezier(.2,1.3,.4,1) backwards}}
+.wz{display:flex;gap:6px} .wz i{flex:1;height:6px;border-radius:3px;background:var(--wash2)} .wz i[data-on]{background:var(--cham)} .wz-step[hidden]{display:none}
+.todo .tick.off{background:var(--wash);color:var(--ink3);font-weight:700;font-size:14px} .todo .done{color:var(--ink3)}
+.pair{display:grid;gap:8px} .pair .vi{background:var(--wash);border-radius:12px;padding:12px 14px;white-space:pre-line}
+
 /* hộ chiếu */
 .pp-cover{margin:0 calc(var(--pad)*-1);background:var(--cham);color:#fff;padding:calc(var(--sat) + 10px) var(--pad) 74px;position:relative;overflow:hidden}
 .pp-cover .ic:active{background:rgba(255,255,255,.14)}
@@ -141,3 +153,7 @@ dialog.sheet{border:0;padding:0;margin:auto 0 0;width:100%;max-width:100%;border
   .split{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:start}
   .chips{margin:0;padding:2px 0;flex-wrap:wrap}
 }
+.pickrow{display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px;background:none;border:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.pickrow img,.pickrow .ph{width:56px;height:56px;border-radius:10px;object-fit:cover;flex:none}
+.pickrow .ph{display:grid;place-items:center;background:var(--wash)}
+.pickrow[aria-pressed=true]{background:var(--wash)}

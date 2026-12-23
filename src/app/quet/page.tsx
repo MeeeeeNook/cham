@@ -1,3 +1,4 @@
 import { Scanner } from '@/components/scanner';
-export const metadata = { title: 'Quét tem' };
+import { meta } from '@/lib/lang';
+export const generateMetadata = meta('Quét tem', 'Scan');
 export default function Page() { return <Scanner />; }

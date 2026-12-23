@@ -2,12 +2,13 @@ import 'server-only';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { orderItems, orders, passports, products, type OrderStatus, type Tx } from '@/db';
 import { addEvent } from './passport';
+import { L } from '@/lib/fmt';
 import { Oops } from './util';
 
 /** Chuyển trạng thái có điều kiện, tránh hai người bấm cùng lúc. */
 export async function move(tx: Tx, orderId: string, from: OrderStatus[], set: Partial<typeof orders.$inferInsert>) {
   const [o] = await tx.update(orders).set(set).where(and(eq(orders.id, orderId), inArray(orders.status, from))).returning();
-  if (!o) throw new Oops('Đơn vừa đổi trạng thái. Tải lại trang để xem mới nhất.');
+  if (!o) throw new Oops(L('Đơn vừa đổi trạng thái. Tải lại trang để xem mới nhất.', 'This order just changed. Reload to see the latest.'));
   return o;
 }
 export async function cancel(tx: Tx, orderId: string, from: OrderStatus[], reason: string) {

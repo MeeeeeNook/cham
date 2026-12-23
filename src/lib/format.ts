@@ -23,7 +23,7 @@ export const isCraft = (k: string): k is Craft => k in CRAFTS;
 
 export const ORDER_STATUS = { pending: 'Chờ xác nhận', confirmed: 'Đang chuẩn bị', shipping: 'Đang giao', done: 'Hoàn tất', cancelled: 'Đã hủy' } as const;
 export const WORKSHOP_STATUS = { pending: 'Chờ duyệt', approved: 'Đang hoạt động', rejected: 'Cần sửa hồ sơ', suspended: 'Tạm khóa' } as const;
-export const PRODUCT_STATUS = { draft: 'Bản nháp', active: 'Đang hiển thị', archived: 'Đã ẩn' } as const;
+export const PRODUCT_STATUS = { draft: 'Bản nháp', pending: 'Chờ duyệt', rejected: 'Cần sửa', active: 'Đang hiển thị', archived: 'Đã ẩn' } as const;
 export const EVENT = { issued: 'Cấp hộ chiếu', nfc: 'Gắn tem NFC', shipped: 'Gửi cho người mua', claimed: 'Có chủ sở hữu', transferred: 'Đổi chủ sở hữu', recalled: 'Thu hồi', restored: 'Khôi phục' } as const;
 export const REPORT_REASON = { fake: 'Nghi hàng nhái', tag: 'Tem bị sao chép hoặc tráo', wrong: 'Hồ sơ không khớp món đồ', other: 'Lý do khác' } as const;
 

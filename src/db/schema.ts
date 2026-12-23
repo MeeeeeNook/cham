@@ -64,7 +64,7 @@ export const images = pgTable('images', {
   id: id(),
   ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
   mime: text('mime').notNull(),
-  bytes: bytea('bytes').notNull(),
+  bytes: bytea('bytes'), // trống khi ảnh nằm ở kho ngoài (R2)
   size: integer('size').notNull(),
   createdAt: created(),
 });
@@ -77,6 +77,7 @@ export const villages = pgTable('villages', {
   province: text('province').notNull(),
   craft: text('craft').notNull(),
   about: text('about').notNull().default(''),
+  aboutEn: text('about_en').notNull().default(''),
 });
 
 export const workshops = pgTable('workshops', {
@@ -87,6 +88,7 @@ export const workshops = pgTable('workshops', {
   villageId: uuid('village_id').references(() => villages.id, { onDelete: 'set null' }),
   craft: text('craft').notNull(),
   about: text('about').notNull().default(''),
+  aboutEn: text('about_en').notNull().default(''),
   address: text('address').notNull(),
   province: text('province').notNull(),
   phone: text('phone').notNull(),
@@ -123,6 +125,8 @@ export const artisans = pgTable('artisans', {
   title: text('title').notNull().default(''),
   birthYear: integer('birth_year'),
   bio: text('bio').notNull().default(''),
+  titleEn: text('title_en').notNull().default(''),
+  bioEn: text('bio_en').notNull().default(''),
   imageId: uuid('image_id').references(() => images.id, { onDelete: 'set null' }),
   createdAt: created(),
 });
@@ -140,17 +144,30 @@ export const products = pgTable('products', {
   summary: text('summary').notNull().default(''),
   summaryEn: text('summary_en').notNull().default(''),
   story: text('story').notNull().default(''),
+  storyEn: text('story_en').notNull().default(''),
   materials: text('materials').notNull().default(''),
+  materialsEn: text('materials_en').notNull().default(''),
   technique: text('technique').notNull().default(''),
+  techniqueEn: text('technique_en').notNull().default(''),
+  pattern: text('pattern').notNull().default(''),
+  patternEn: text('pattern_en').notNull().default(''),
+  source: text('source').notNull().default(''), // nguyên liệu lấy từ đâu
+  sourceEn: text('source_en').notNull().default(''),
+  ocop: smallint('ocop'),
   dimensions: text('dimensions').notNull().default(''),
+  dimensionsEn: text('dimensions_en').notNull().default(''),
   weight: text('weight').notNull().default(''),
   care: text('care').notNull().default(''),
+  careEn: text('care_en').notNull().default(''),
   makingDays: integer('making_days'),
   steps: jsonb('steps').$type<Step[]>().notNull().default([]),
+  stepsEn: jsonb('steps_en').$type<Step[]>().notNull().default([]),
   price: integer('price'),
   stock: integer('stock').notNull().default(0),
   forSale: boolean('for_sale').notNull().default(false),
-  status: text('status').$type<'draft' | 'active' | 'archived'>().notNull().default('draft'),
+  status: text('status').$type<'draft' | 'pending' | 'rejected' | 'active' | 'archived'>().notNull().default('draft'),
+  reviewNote: text('review_note'),
+  submittedAt: at('submitted_at'),
   createdAt: created(),
   updatedAt: at('updated_at').notNull().defaultNow(),
 }, (t) => [index('products_workshop').on(t.workshopId), index('products_status').on(t.status, t.craft)]);
@@ -175,9 +192,9 @@ export const batches = pgTable('batches', {
 
 export type Snapshot = {
   v: 1;
-  product: { name: string; nameEn: string; craft: string; summary: string; summaryEn: string; story: string; materials: string; technique: string; dimensions: string; weight: string; care: string; makingDays: number | null; steps: Step[]; images: string[] };
+  product: { name: string; nameEn: string; craft: string; summary: string; summaryEn: string; story: string; materials: string; technique: string; dimensions: string; weight: string; care: string; makingDays: number | null; steps: Step[]; images: string[]; pattern?: string; patternEn?: string; source?: string; sourceEn?: string; ocop?: number | null; storyEn?: string; materialsEn?: string; techniqueEn?: string; dimensionsEn?: string; careEn?: string; stepsEn?: Step[] };
   workshop: { name: string; address: string; province: string; village: string | null };
-  artisan: { name: string; title: string } | null;
+  artisan: { name: string; title: string; titleEn?: string } | null;
   madeOn: string;
 };
 
@@ -260,6 +277,24 @@ export const reports = pgTable('reports', {
   createdAt: created(),
 }, (t) => [index('reports_status').on(t.status, t.createdAt)]);
 
+/** Ban quản lý làng nghề, sở ngành: chỉ xem số liệu tổng hợp của làng mình. */
+export const villageManagers = pgTable('village_managers', {
+  villageId: uuid('village_id').notNull().references(() => villages.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: created(),
+}, (t) => [primaryKey({ columns: [t.villageId, t.userId] })]);
+
+/** Người dùng chọn đáp án đúng khi AI đưa ba khả năng. Ảnh chỉ giữ khi họ cho phép. */
+export const recognitions = pgTable('recognitions', {
+  id: id(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  guesses: jsonb('guesses').$type<string[]>().notNull(),
+  chosen: text('chosen').notNull(),
+  craft: text('craft').notNull(),
+  imageId: uuid('image_id').references(() => images.id, { onDelete: 'set null' }),
+  createdAt: created(),
+});
+
 /* ---------- Mua bán ---------- */
 export const favorites = pgTable('favorites', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -323,6 +358,7 @@ export const subscriptions = pgTable('subscriptions', {
   id: id(),
   workshopId: uuid('workshop_id').notNull().references(() => workshops.id, { onDelete: 'cascade' }),
   plan: text('plan').$type<'starter' | 'pro' | 'export'>().notNull(),
+  gift: boolean('gift').notNull().default(false),
   amount: integer('amount').notNull(),
   ref: text('ref').notNull().unique(), // nội dung chuyển khoản
   status: text('status').$type<'pending' | 'active' | 'rejected'>().notNull().default('pending'),
@@ -330,6 +366,18 @@ export const subscriptions = pgTable('subscriptions', {
   endsAt: at('ends_at'),
   createdAt: created(),
 }, (t) => [index('subs_workshop').on(t.workshopId, t.status)]);
+
+/** Giao dịch SePay báo về. Khóa chính là mã của SePay nên báo lại nhiều lần vẫn chỉ ghi một dòng. */
+export const payments = pgTable('payments', {
+  id: text('id').primaryKey(),
+  amount: integer('amount').notNull(),
+  content: text('content').notNull(),
+  reference: text('reference').notNull().default(''),
+  bank: text('bank').notNull().default(''),
+  subscriptionId: uuid('subscription_id').references(() => subscriptions.id, { onDelete: 'set null' }),
+  result: text('result').$type<'matched' | 'short' | 'unmatched'>().notNull(),
+  createdAt: created(),
+});
 
 /* ---------- Quan hệ ---------- */
 export const workshopRel = relations(workshops, ({ one, many }) => ({
@@ -395,4 +443,5 @@ export const reportRel = relations(reports, ({ one }) => ({
   workshop: one(workshops, { fields: [reports.workshopId], references: [workshops.id] }),
   reporter: one(users, { fields: [reports.reporterId], references: [users.id] }),
 }));
+export const managerRel = relations(villageManagers, ({ one }) => ({ village: one(villages, { fields: [villageManagers.villageId], references: [villages.id] }), user: one(users, { fields: [villageManagers.userId], references: [users.id] }) }));
 export const now = sql`now()`;

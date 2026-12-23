@@ -1,13 +1,15 @@
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import * as schema from './schema';
+import { ownUrl, sharedUrl } from './url.mjs';
 
+export const dbUrl = () => ownUrl() || sharedUrl();
 export type DB = NodePgDatabase<typeof schema>;
 export type Tx = Parameters<Parameters<DB['transaction']>[0]>[0];
 const store = globalThis as unknown as { __chamDb?: DB };
 
 function connect(): DB {
-  const url = process.env.DATABASE_URL;
+  const url = dbUrl();
   if (!url) throw new Error('Thiếu DATABASE_URL');
   const pool = new pg.Pool({ connectionString: url, max: 5, idleTimeoutMillis: 10_000 });
   pool.on('error', (e) => console.error('pg pool', e.message));

@@ -2,8 +2,10 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import QRCode from 'qrcode';
 import { artSvg, hasArt } from '@/lib/art';
-import { money } from '@/lib/format';
+import { getF } from '@/lib/lang';
+
 import { Back } from './client';
+export { Pager } from './pager';
 import { Icon } from './icon';
 
 export function Bar({ title, back, children }: { title: string; back?: string; children?: ReactNode }) {
@@ -16,21 +18,22 @@ export function Photo({ id, craft, alt = '', eager }: { id?: string | null; craf
   return <span style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: 'var(--cham-l)', background: 'var(--wash)' }}><Icon n="box" s={30} /></span>;
 }
 export const Thumb = (p: { id?: string | null; craft: string }) => <span className="thumb"><Photo {...p} /></span>;
-export type CardProduct = { id: string; name: string; craft: string; price: number | null; forSale: boolean; stock: number; images: { imageId: string }[]; workshop: { name: string; province: string; demo: boolean } };
-export function ProductCard({ p }: { p: CardProduct }) {
+export type CardProduct = { id: string; name: string; nameEn: string; craft: string; price: number | null; forSale: boolean; stock: number; images: { imageId: string }[]; workshop: { name: string; province: string; demo: boolean } };
+export async function ProductCard({ p }: { p: CardProduct }) {
+  const { t, c, money } = await getF();
   return (
     <Link className="prod" href={`/san-pham/${p.id}`}>
-      <span className="ph"><Photo id={p.images[0]?.imageId} craft={p.craft} alt={p.name} /></span>
-      <h3>{p.name}</h3>
-      <span className="small muted">{p.workshop.name}{p.workshop.demo ? ' (mẫu)' : ''}</span>
-      <span className="b num">{!p.forSale || p.price == null ? 'Chỉ trưng bày' : p.stock > 0 ? money(p.price) : `${money(p.price)}, hết hàng`}</span>
+      <span className="ph"><Photo id={p.images[0]?.imageId} craft={p.craft} alt={c(p.name, p.nameEn)} /></span>
+      <h3>{c(p.name, p.nameEn)}</h3>
+      <span className="small muted">{p.workshop.name}{p.workshop.demo ? t(' (mẫu)', ' (sample)') : ''}</span>
+      <span className="b num">{!p.forSale || p.price == null ? t('Chỉ trưng bày', 'Display only') : p.stock > 0 ? money(p.price) : t(`${money(p.price)}, hết hàng`, `${money(p.price)}, sold out`)}</span>
     </Link>
   );
 }
 export const Empty = ({ title, text, children, craft }: { title: string; text?: string; children?: ReactNode; craft?: string }) => (
   <div className="empty">{craft && <span dangerouslySetInnerHTML={{ __html: artSvg(craft) }} />}<h2>{title}</h2>{text && <p className="muted">{text}</p>}{children}</div>
 );
-export const Stars = ({ n }: { n: number }) => <span className="stars" role="img" aria-label={`${n} trên 5 sao`}>{'★'.repeat(Math.round(n))}<span style={{ color: '#c3cadb' }}>{'★'.repeat(5 - Math.round(n))}</span></span>;
+export const Stars = ({ n }: { n: number }) => <span className="stars" role="img" aria-label={`${n} / 5 ★`}>{'★'.repeat(Math.round(n))}<span style={{ color: '#c3cadb' }}>{'★'.repeat(5 - Math.round(n))}</span></span>;
 export async function Qr({ text, size = 200, label }: { text: string; size?: number; label: string }) {
   const svg = await QRCode.toString(text, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#131a36', light: '#ffffff' } });
   return <span role="img" aria-label={label} style={{ display: 'block', width: size, maxWidth: '100%' }} dangerouslySetInnerHTML={{ __html: svg }} />;
@@ -38,9 +41,6 @@ export async function Qr({ text, size = 200, label }: { text: string; size?: num
 export const Kv = ({ rows }: { rows: [string, ReactNode][] }) => <dl className="kv">{rows.filter(([, v]) => v !== '' && v != null).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 export const Msg = ({ kind = 'info', title, children }: { kind?: 'info' | 'ok' | 'warn' | 'err'; title?: string; children?: ReactNode }) => <div className={`msg ${kind}`}>{title && <b>{title}</b>}{children}</div>;
 export const statusKind = (s: string) => ({ approved: 'ok', done: 'ok', active: 'ok', pending: 'warn', confirmed: '', shipping: '', rejected: 'bad', cancelled: 'off', suspended: 'bad', draft: 'off', archived: 'off' })[s] ?? '';
-export const Pager = ({ page, more, href }: { page: number; more: boolean; href: (p: number) => string }) => (page > 1 || more ? (
-  <div className="btns">{page > 1 && <Link className="btn alt" href={href(page - 1)}>Trang trước</Link>}{more && <Link className="btn alt" href={href(page + 1)}>Trang sau</Link>}</div>
-) : null);
 /** Biểu đồ cột một dãy số theo ngày. */
 export function Bars({ data, label }: { data: { d: string; n: number }[]; label: string }) {
   const max = Math.max(4, ...data.map((x) => x.n)), W = 340, H = 130, w = W / data.length;

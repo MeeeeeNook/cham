@@ -1,34 +1,50 @@
 'use client';
 import Link from 'next/link';
 import { useRef, useState, useTransition } from 'react';
-import { draftText, identify } from '@/actions/ai';
-import { craftName } from '@/lib/format';
+import { draftText, identify, teach } from '@/actions/ai';
+
 import { Field, Form, Sheet, shrink, Submit } from './client';
 import { Icon } from './icon';
+import { useF } from './lang';
 
 const dataUrl = (b: Blob) => new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsDataURL(b); });
+type Guess = { name: string; craft: string; clues: string; sure: string; image: string };
 export function Identify() {
-  const [src, setSrc] = useState(''), [err, setErr] = useState(''), [d, setD] = useState<Record<string, string> | null>(null);
-  const [busy, start] = useTransition();
+  const { t, craftName, en } = useF();
+  const [src, setSrc] = useState(''), [err, setErr] = useState(''), [d, setD] = useState<{ list: Guess[]; ask: string } | null>(null), [at, setAt] = useState<number | null>(null), [thanks, setThanks] = useState('');
+  const [busy, start] = useTransition(), [saving, save] = useTransition(), keep = useRef<HTMLInputElement>(null), blob = useRef<Blob | null>(null);
+  const sure = (s: string) => ({ cao: t('khá chắc', 'fairly sure'), vừa: t('có thể', 'possible'), thấp: t('ít chắc', 'less likely') } as Record<string, string>)[s] ?? s;
   function pick(f?: File) {
     if (!f) return;
-    setErr(''); setD(null);
+    setErr(''); setD(null); setAt(null); setThanks('');
     start(async () => {
       try {
-        const url = await dataUrl(await shrink(f, 900));
+        blob.current = await shrink(f, 900);
+        const url = await dataUrl(blob.current);
         setSrc(url);
-        const fd = new FormData(); fd.set('image', url);
+        const fd = new FormData(); fd.set('image', url); fd.set('lang', en ? 'en' : 'vi');
         const r = await identify(fd);
-        if (r.error) setErr(r.error); else setD(r.data ?? null);
-      } catch { setErr('Không gửi được ảnh. Kiểm tra mạng rồi thử lại.'); }
+        if (r.error) return setErr(r.error);
+        const list = JSON.parse(r.data!.guesses) as Guess[];
+        setD({ list, ask: r.data!.ask }); if (list.length === 1) setAt(0);
+      } catch { setErr(t('Không gửi được ảnh. Kiểm tra mạng rồi thử lại.', 'The photo was not sent. Check your connection and try again.')); }
     });
   }
+  const send = () => save(async () => {
+    const g = d!.list[at!], fd = new FormData();
+    if (keep.current?.checked && blob.current) { const r = await fetch('/api/anh', { method: 'POST', body: blob.current }).then((x) => x.json()).catch(() => null); if (r?.id) fd.set('image', r.id); }
+    fd.set('chosen', g.name); fd.set('craft', g.craft); fd.set('guesses', JSON.stringify(d!.list.map((x) => x.name)));
+    const r = await teach(fd); if (r.error) setErr(r.error); else setThanks(r.ok ?? '');
+  });
+  const g = at === null ? null : d?.list[at];
   return <div className="stack">
-    {src ? <img src={src} alt="Ảnh bạn vừa chọn" style={{ borderRadius: 16, width: '100%', maxHeight: 420, objectFit: 'cover' }} /> : <p>Chụp rõ một món đồ, đủ sáng, nền đơn giản.</p>}
-    <label className="btn" style={busy ? { opacity: .55 } : undefined}><Icon n="camera" />{busy ? 'Đang xem ảnh…' : src ? 'Chụp món khác' : 'Chụp hoặc chọn ảnh'}<input className="sr" type="file" accept="image/*" disabled={busy} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} /></label>
+    {src ? <img src={src} alt={t('Ảnh bạn vừa chọn', 'Your photo')} style={{ borderRadius: 16, width: '100%', maxHeight: 420, objectFit: 'cover' }} /> : <p>{t('Chụp rõ một món đồ, đủ sáng, nền đơn giản. Món chưa có hộ chiếu cũng thử được.', 'Photograph one piece, in good light, on a plain background. It works for pieces without a passport too.')}</p>}
+    <label className="btn" style={busy ? { opacity: .55 } : undefined}><Icon n="camera" />{busy ? t('Đang xem ảnh…', 'Looking…') : src ? t('Chụp món khác', 'Try another') : t('Chụp hoặc chọn ảnh', 'Take or choose a photo')}<input className="sr" type="file" accept="image/*" disabled={busy} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} /></label>
     <div aria-live="polite" className="stack">{err && <p className="msg err">{err}</p>}
-      {d && <div className="card stack"><div><h2>{d.name}</h2><p className="muted">{craftName(d.craft)}, độ chắc chắn {d.confidence}</p></div><p>{d.clues}</p><div className="msg info"><b>Nên hỏi người bán</b>{d.ask}</div><Link className="btn alt" href={`/tim?nghe=${d.craft}`}>Xem đồ {craftName(d.craft).toLowerCase()} trên CHẠM</Link></div>}</div>
-    <p className="small muted">AI chỉ gợi ý từ ảnh, có thể sai và không phân biệt được hàng thật hay nhái. Ảnh được gửi tới dịch vụ AI để xử lý, CHẠM không lưu lại.</p></div>;
+      {d && d.list.length > 1 && <><h2>{t('Giống món nào nhất?', 'Which is closest?')}</h2><div className="list">{d.list.map((x, i) => <button key={i} type="button" className="pickrow" aria-pressed={at === i} onClick={() => { setAt(i); setThanks(''); }}>{x.image ? <img src={`/anh/${x.image}`} alt="" /> : <span className="ph"><Icon n="camera" /></span>}<span className="grow"><b className="b">{x.name}</b><span className="small muted" style={{ display: 'block' }}>{craftName(x.craft)}, {sure(x.sure)}</span></span>{at === i && <Icon n="check" />}</button>)}</div></>}
+      {d && g && <div className="card stack"><div><h2>{g.name}</h2><p className="muted">{craftName(g.craft)}, {sure(g.sure)}</p></div><p>{g.clues}</p><div className="msg info"><b>{t('Nên hỏi người bán', 'Ask the seller')}</b>{d.ask}</div><Link className="btn alt" href={`/tim?nghe=${g.craft}`}>{t(`Xem đồ ${craftName(g.craft).toLowerCase()} trên CHẠM`, `See ${craftName(g.craft).toLowerCase()} on CHẠM`)}</Link>
+        {thanks ? <p className="msg ok">{thanks}</p> : <><label className="opt"><input ref={keep} type="checkbox" /><span>{t('Cho CHẠM giữ ảnh này để máy học nhận đúng hơn', 'Let CHẠM keep this photo to improve recognition')}</span></label><button type="button" className="btn quiet" disabled={saving} onClick={send}>{t('Đúng món này rồi', 'Yes, this is it')}</button></>}</div>}</div>
+    <p className="small muted">{t('AI chỉ gợi ý từ ảnh, có thể sai và không phân biệt được hàng thật hay nhái. Ảnh được gửi tới dịch vụ AI để xử lý. CHẠM chỉ giữ ảnh khi bạn cho phép.', 'The AI only guesses from the photo. It can be wrong and cannot tell genuine from fake. Your photo goes to an AI service; CHẠM keeps it only if you allow it.')}</p></div>;
 }
 /** Kể vài ý, AI viết thành hồ sơ rồi điền vào biểu mẫu đang mở. */
 export function WriteHelp({ w }: { w: string }) {

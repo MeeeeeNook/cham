@@ -63,6 +63,7 @@ export async function issueBatch(o: { workshopId: string; productId: string; qua
       with: { images: { orderBy: (i, { asc }) => asc(i.position) }, artisan: true, workshop: { with: { village: true } } },
     });
     if (!p) throw new Oops('Không tìm thấy sản phẩm.');
+    if (p.status !== 'active') throw new Oops('Sản phẩm cần được CHẠM duyệt trước khi cấp hộ chiếu.');
     if (!p.images.length) throw new Oops('Sản phẩm cần ít nhất một ảnh trước khi cấp hộ chiếu.');
     if (!p.materials) throw new Oops('Sản phẩm chưa ghi chất liệu. Bổ sung rồi cấp lại.');
     const snapshot: Snapshot = {
@@ -70,9 +71,10 @@ export async function issueBatch(o: { workshopId: string; productId: string; qua
       product: {
         name: p.name, nameEn: p.nameEn, craft: p.craft, summary: p.summary, summaryEn: p.summaryEn, story: p.story, materials: p.materials, technique: p.technique,
         dimensions: p.dimensions, weight: p.weight, care: p.care, makingDays: p.makingDays, steps: p.steps, images: p.images.map((i) => i.imageId),
+        pattern: p.pattern, patternEn: p.patternEn, source: p.source, sourceEn: p.sourceEn, ocop: p.ocop, storyEn: p.storyEn, materialsEn: p.materialsEn, techniqueEn: p.techniqueEn, dimensionsEn: p.dimensionsEn, careEn: p.careEn, stepsEn: p.stepsEn,
       },
       workshop: { name: p.workshop.name, address: p.workshop.address, province: p.workshop.province, village: p.workshop.village?.name ?? null },
-      artisan: p.artisan ? { name: p.artisan.name, title: p.artisan.title } : null,
+      artisan: p.artisan ? { name: p.artisan.name, title: p.artisan.title, titleEn: p.artisan.titleEn } : null,
       madeOn: o.madeOn,
     };
     const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${passports.serial}), 0)::int` }).from(passports).where(eq(passports.productId, p.id));

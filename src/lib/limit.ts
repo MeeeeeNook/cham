@@ -1,6 +1,7 @@
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { db, rateLimits } from '@/db';
+import { L } from './fmt';
 import { Oops } from './util';
 
 /** Đếm theo khóa trong một khoảng thời gian. Trả về false khi vượt ngưỡng. */
@@ -13,7 +14,7 @@ export async function hit(key: string, max: number, seconds: number) {
     returning count`);
   return Number(r.rows[0].count) <= max;
 }
-export async function guard(key: string, max: number, seconds: number, msg = 'Bạn thao tác quá nhanh. Đợi ít phút rồi thử lại.') {
+export async function guard(key: string, max: number, seconds: number, msg = L('Bạn thao tác quá nhanh. Đợi ít phút rồi thử lại.', 'Too many attempts. Please wait a few minutes and try again.')) {
   if (!(await hit(key, max, seconds))) throw new Oops(msg);
 }
 export async function clearLimit(key: string) {

@@ -1,6 +1,10 @@
 import { db, images } from '@/db';
 import { getUser } from '@/lib/auth';
+import { L, pick } from '@/lib/fmt';
+import { getLang } from '@/lib/lang';
 import { hit } from '@/lib/limit';
+import { mediaPut } from '@/lib/media';
+import { randomUUID } from 'node:crypto';
 
 const MAX = 1_500_000;
 function kind(b: Buffer) {
@@ -9,17 +13,19 @@ function kind(b: Buffer) {
   if (b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP') return 'image/webp';
   return null;
 }
-const fail = (error: string, status: number) => Response.json({ error }, { status });
+const fail = async (error: string, status: number) => Response.json({ error: pick(error, await getLang()) }, { status });
 export async function POST(req: Request) {
   if (!['same-origin', null].includes(req.headers.get('sec-fetch-site'))) return fail('Yêu cầu không hợp lệ', 403);
   const user = await getUser();
-  if (!user) return fail('Bạn cần đăng nhập để tải ảnh.', 401);
-  if (Number(req.headers.get('content-length')) > MAX) return fail('Ảnh quá lớn.', 413);
+  if (!user) return fail(L('Bạn cần đăng nhập để tải ảnh.', 'Please sign in to upload photos.'), 401);
+  if (Number(req.headers.get('content-length')) > MAX) return fail(L('Ảnh quá lớn.', 'This photo is too large.'), 413);
   const bytes = Buffer.from(await req.arrayBuffer());
-  if (bytes.length > MAX) return fail('Ảnh quá lớn.', 413);
+  if (bytes.length > MAX) return fail(L('Ảnh quá lớn.', 'This photo is too large.'), 413);
   const mime = kind(bytes);
-  if (!mime) return fail('Chỉ nhận ảnh JPG, PNG hoặc WebP.', 415);
-  if (!(await hit(`img:${user.id}`, 150, 3600))) return fail('Bạn tải quá nhiều ảnh trong một giờ. Nghỉ chút rồi tiếp tục.', 429);
-  const [r] = await db.insert(images).values({ ownerId: user.id, mime, bytes, size: bytes.length }).returning({ id: images.id });
-  return Response.json({ id: r.id });
+  if (!mime) return fail(L('Chỉ nhận ảnh JPG, PNG hoặc WebP.', 'Only JPG, PNG or WebP photos.'), 415);
+  if (!(await hit(`img:${user.id}`, 150, 3600))) return fail(L('Bạn tải quá nhiều ảnh trong một giờ. Nghỉ chút rồi tiếp tục.', 'Too many photos in an hour. Take a short break.'), 429);
+  const id = randomUUID();
+  const outside = await mediaPut(id, bytes, mime); // kho ngoài lỗi thì vẫn giữ ảnh trong cơ sở dữ liệu
+  await db.insert(images).values({ id, ownerId: user.id, mime, bytes: outside ? null : bytes, size: bytes.length });
+  return Response.json({ id });
 }

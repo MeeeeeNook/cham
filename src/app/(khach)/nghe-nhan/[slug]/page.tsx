@@ -19,7 +19,7 @@ export default async function Page({ params }: Props) {
   if (!a || a.workshop.status !== 'approved') notFound();
   const w = a.workshop, year = new Date().getFullYear();
   const [items, [{ n }], ps, mates] = await Promise.all([
-    db.query.products.findMany({ where: and(eq(products.artisanId, a.id), eq(products.status, 'active')), orderBy: desc(products.createdAt), limit: 40, with: { images: { orderBy: (i, { asc }) => asc(i.position), limit: 1 }, workshop: { columns: { name: true, province: true } } } }),
+    db.query.products.findMany({ where: and(eq(products.artisanId, a.id), eq(products.status, 'active')), orderBy: desc(products.createdAt), limit: 40, with: { images: { orderBy: (i, { asc }) => asc(i.position), limit: 1 }, workshop: { columns: { name: true, province: true, demo: true } } } }),
     db.select({ n: count() }).from(passports).innerJoin(products, eq(products.id, passports.productId)).where(eq(products.artisanId, a.id)),
     db.query.posts.findMany({ where: and(eq(posts.workshopId, w.id), eq(posts.status, 'published')), orderBy: desc(posts.publishedAt), limit: 3, with: postWith }),
     db.select({ id: artisans.id, name: artisans.name, title: artisans.title, titleEn: artisans.titleEn }).from(artisans).where(and(eq(artisans.workshopId, w.id), ne(artisans.id, a.id))).limit(6)]);

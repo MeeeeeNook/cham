@@ -22,7 +22,7 @@ export default async function Page({ params }: Props) {
   const ids = local.map((w) => w.id);
   const plan = VISIT[v.slug] as (typeof VISIT)[string] | undefined;
   const [items, ps, ns, near, by] = await Promise.all([
-    ids.length ? db.query.products.findMany({ where: and(eq(products.status, 'active'), eq(products.craft, v.craft), inArray(products.workshopId, ids)), orderBy: desc(products.createdAt), limit: 12, with: { images: { orderBy: (i, { asc }) => asc(i.position), limit: 1 }, workshop: { columns: { name: true, province: true } } } }) : [],
+    ids.length ? db.query.products.findMany({ where: and(eq(products.status, 'active'), eq(products.craft, v.craft), inArray(products.workshopId, ids)), orderBy: desc(products.createdAt), limit: 12, with: { images: { orderBy: (i, { asc }) => asc(i.position), limit: 1 }, workshop: { columns: { name: true, province: true, demo: true } } } }) : [],
     db.query.posts.findMany({ where: and(published, or(eq(posts.villageId, v.id), and(eq(posts.craft, v.craft), ne(posts.kind, 'travel')))), orderBy: [desc(eq(posts.villageId, v.id)), desc(posts.publishedAt)], limit: 6, with: postWith }), countBy(),
     db.query.villages.findMany({ where: eq(villages.craft, v.craft), limit: 6 }), plan?.near.length ? db.select({ slug: villages.slug, name: villages.name }).from(villages).where(inArray(villages.slug, plan.near)) : [],
   ]);

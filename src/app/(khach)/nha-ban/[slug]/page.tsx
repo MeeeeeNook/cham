@@ -26,7 +26,7 @@ export default async function Page({ params }: Props) {
   if (!w) notFound();
   const u = await getUser();
   const [items, [{ n, own }], ps, [{ fans }], mine] = await Promise.all([
-    db.query.products.findMany({ where: and(eq(products.workshopId, w.id), eq(products.status, 'active')), orderBy: desc(products.createdAt), limit: 60, with: { images: { orderBy: (i, { asc }) => asc(i.position), limit: 1 }, workshop: { columns: { name: true, province: true } } } }),
+    db.query.products.findMany({ where: and(eq(products.workshopId, w.id), eq(products.status, 'active')), orderBy: desc(products.createdAt), limit: 60, with: { images: { orderBy: (i, { asc }) => asc(i.position), limit: 1 }, workshop: { columns: { name: true, province: true, demo: true } } } }),
     db.select({ n: count(), own: count(passports.ownerId) }).from(passports).where(eq(passports.workshopId, w.id)),
     db.query.posts.findMany({ where: and(eq(posts.workshopId, w.id), eq(posts.status, 'published')), orderBy: desc(posts.publishedAt), limit: 6, with: postWith }),
     db.select({ fans: count() }).from(follows).where(eq(follows.workshopId, w.id)),

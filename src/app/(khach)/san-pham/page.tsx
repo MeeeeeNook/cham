@@ -20,7 +20,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
   const all = and(shown(), F.nghe, F.nha, F.lang, F.nfc, materialFilter, durationFilter);
   const order = sort === 'ten' ? [asc(products.name)] : sort === 'cong' ? [desc(sql`coalesce(${products.makingDays}, 0)`)] : [desc(products.createdAt)];
   const [rows, [{ n }], ks, ws, vs] = await Promise.all([
-    db.query.products.findMany({ where: all, orderBy: order, limit: N, offset: (page - 1) * N, with: { images: { orderBy: (i, { asc }) => asc(i.position), limit: 1 }, workshop: { columns: { name: true, province: true } } } }),
+    db.query.products.findMany({ where: all, orderBy: order, limit: N, offset: (page - 1) * N, with: { images: { orderBy: (i, { asc }) => asc(i.position), limit: 1 }, workshop: { columns: { name: true, province: true, demo: true } } } }),
     db.select({ n: count() }).from(products).where(all),
     db.select({ k: products.craft, n: count() }).from(products).where(and(shown(), F.nha, F.lang, F.nfc, materialFilter, durationFilter)).groupBy(products.craft).orderBy(desc(count())),
     db.select({ k: workshops.slug, name: workshops.name, n: count() }).from(products).innerJoin(workshops, eq(workshops.id, products.workshopId)).where(and(shown(), F.nghe, F.lang, F.nfc, materialFilter, durationFilter)).groupBy(workshops.slug, workshops.name).orderBy(desc(count())).limit(12),

@@ -160,3 +160,27 @@
 .village-editorial{margin:0;min-width:0;display:grid;gap:10px;align-content:start}
 .village-editorial img{display:block;width:100%;height:auto;max-height:520px;object-fit:contain;border-radius:12px;background:var(--bg)}
 .village-editorial figcaption{display:grid;gap:4px;line-height:1.5;overflow-wrap:anywhere;font-size:14px}
+
+
+/* Small-screen navigation: keep icon targets usable, and search reachable. */
+.demo-badge{display:inline-block;margin-left:6px;padding:1px 5px;border-radius:4px;background:var(--wash);color:var(--ink2);font-size:11.5px;font-weight:600;line-height:1.35;white-space:nowrap}
+@media(max-width:899px){
+  .tbar .end>.pop>summary{min-width:44px;min-height:44px;justify-content:center}
+}
+@media(max-width:380px){
+  .tbar .wrap{padding-inline:8px;gap:4px}
+  .tbar .logo{flex:none;gap:4px;font-size:18px}
+  .tbar .end{gap:0;min-width:0}
+  .tbar .end>.pop{flex:none}
+  .tbar .end>.pop>summary{width:44px;padding:0}
+  .tbar .lang-short{display:none}
+  .tbar .lang-pop>div{position:fixed;top:calc(56px + var(--sat) + 6px);right:8px;left:auto}
+  .tbar .end>.btn{flex:none;white-space:nowrap;padding:8px 10px;font-size:13.5px}
+}
+@media(min-width:900px) and (max-width:1049px){
+  .tbar .find{display:none}
+  .tbar .end{margin-left:auto}
+  .tbar .end>a.mb1{display:grid}
+}
+/* A font swap must not push the article down by wrapping its final breadcrumb. */
+@media(max-width:480px){.article-page>.crumb>span[aria-current="page"]{flex-basis:100%}}

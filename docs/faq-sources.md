@@ -13,3 +13,5 @@ Direct public HTTPS requests confirmed 200 for /huong-dan and /tem-mau. Feature 
 Follow-up prior to publication: reconcile any still-unavailable feature against the results of other QA agents; when actual data replaces illustrations update Q25.
 
 Integration notes: the 30 buyer/visitor questions overlap seven earlier buyer questions; related answers were consolidated and clarified rather than duplicated. Retain the two other buyer questions (wrong transfer and verified label) with original #xac-minh deep link; four workshop questions remain. The QR answer avoids certainty that a digital tag authenticates physical object. FAQ content rendered as 36 unique items. The public FAQ does not present internal source notes.
+
+24/12 update: user-facing safety, collection, itinerary, and label-format answers use current source rather than the older PDF: src/components/gift.tsx, src/app/(khach)/p/[code]/page.tsx, src/app/(khach)/yeu-thich/page.tsx, src/app/(khach)/lang-nghe/lich-trinh/page.tsx, src/app/in/[id]/page.tsx, docs/collections.md and docs/so-tay/addendum-2026-12-24.md. Old PDF still historical; no new commercial claims.

@@ -3,7 +3,7 @@ import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { artisans, db, images, inquiries, members, nfcTags, orders, posts, passports, productImages, products, scans, subscriptions, users, villages, workshops } from '@/db';
+import { artisans, db, images, inquiries, members, nfcTags, posts, passports, productImages, products, scans, subscriptions, users, villages, workshops, settings } from '@/db';
 import { PLANS } from './format';
 import { mediaPut } from './media';
 import { SHOPS } from './demo-data';
@@ -20,27 +20,6 @@ export async function seedVillages() {
   return (await db.insert(villages).values(VILLAGES.map(([name, province, craft, a, b, long, longEn]) => ({ slug: slugify(name), name, province, craft, about: `${a}\n\n${long}`, aboutEn: `${b}\n\n${longEn}` }))).onConflictDoUpdate({ target: villages.slug, set: { about: more(villages.about, sql`excluded.about`), aboutEn: more(villages.aboutEn, sql`excluded.about_en`) } }).returning({ id: villages.id })).length;
 }
 const file = (n: string) => readFile(join(process.cwd(), 'public', 'mau', n));
-export async function wipeDemo() {
-  const w = (await db.select({ id: workshops.id }).from(workshops).where(eq(workshops.demo, true))).map((x) => x.id);
-  const u = (await db.select({ id: users.id }).from(users).where(eq(users.demo, true))).map((x) => x.id);
-  await db.transaction(async (tx) => {
-    await tx.delete(posts).where(eq(posts.demo, true));
-    if (w.length) {
-      const o = (await tx.select({ id: orders.id }).from(orders).where(inArray(orders.workshopId, w))).map((x) => x.id);
-      if (o.length) await tx.delete(orders).where(inArray(orders.id, o));
-      await tx.delete(nfcTags).where(and(inArray(nfcTags.workshopId, w), eq(nfcTags.virtual, true)));
-      await tx.delete(workshops).where(inArray(workshops.id, w));
-    }
-    if (u.length) {
-      // Tài khoản mẫu có thể đã đặt đơn ở xưởng thật; giữ đơn đó lại cho xưởng, chỉ khóa tài khoản.
-      const busy = (await tx.select({ id: orders.buyerId }).from(orders).where(inArray(orders.buyerId, u))).map((x) => x.id);
-      const owns = (await tx.select({ id: workshops.ownerId }).from(workshops).where(inArray(workshops.ownerId, u))).map((x) => x.id);
-      const keep = new Set([...busy, ...owns]), gone = u.filter((x) => !keep.has(x));
-      if (keep.size) await tx.update(users).set({ locked: true, demo: false, email: null }).where(inArray(users.id, [...keep]));
-      if (gone.length) { await tx.delete(images).where(inArray(images.ownerId, gone)); await tx.delete(users).where(inArray(users.id, gone)); }
-    }
-  });
-}
 /** Đưa ảnh vào kho một lần, các món dùng chung thì lấy lại mã cũ. */
 function shelf(ownerId: string | null) {
   const have = new Map<string, Promise<string>>();
@@ -53,9 +32,16 @@ function shelf(ownerId: string | null) {
     return have.get(name)!;
   };
 }
+export const ORIGINAL_EDITORIAL_MARKER = 'demo_original_editorials_v1';
 export async function seedDemo() {
   if ((await db.select({ id: workshops.id }).from(workshops).where(eq(workshops.demo, true)).limit(1)).length) throw new Oops('Dữ liệu minh họa đã có. Xóa trước nếu muốn tạo lại.');
   await seedVillages();
+  // Original factual editorial guides are a separate one-shot release: manual
+  // demo reseeds must not recreate a removed guide or duplicate its media.
+  const editorialSlugs = POSTS.filter(p=>!p.shop).map(p=>slugify(p.title[0]));
+  const history = await db.select({key:settings.key,value:settings.value}).from(settings).where(inArray(settings.key,[ORIGINAL_EDITORIAL_MARKER,'demo_seeded','demo_4']));
+  const priorEditorial = await db.select({id:posts.id}).from(posts).where(and(isNull(posts.authorId),isNull(posts.workshopId),inArray(posts.slug,editorialSlugs))).limit(1);
+  const originalAlreadyReleased = priorEditorial.length>0 || history.some(x=>x.key===ORIGINAL_EDITORIAL_MARKER || x.key==='demo_seeded' || (x.key==='demo_4' && x.value==='recognized-manual-demo-v4'));
   const password = 'cham-' + code(6).toLowerCase(), passwordHash = await hashPassword(password), rnd = (n: number) => randomInt(n);
   const [owner] = await db.insert(users).values({ name: 'Nguyễn Thị Hiền', email: 'coso@cham.test', passwordHash, demo: true }).returning();
   const [buyer] = await db.insert(users).values({ name: 'Trần Minh Khoa', email: 'khach@cham.test', province: 'Hà Nội', passwordHash, demo: true }).returning();
@@ -103,12 +89,17 @@ export async function seedDemo() {
   }
   const vs = new Map((await db.select({ id: villages.id, slug: villages.slug }).from(villages)).map((x) => [x.slug, x.id]));
   // Bài của ban biên tập không phải dữ liệu minh họa: xóa dữ liệu minh họa thì bài vẫn còn.
-  await db.delete(posts).where(and(isNull(posts.authorId), isNull(posts.workshopId), inArray(posts.slug, POSTS.filter((p) => !p.shop).map((p) => slugify(p.title[0])))));
+  // Preserve previously published editorial guides on reseed; existing slugs win.
   for (const p of POSTS) {
+    const slug = slugify(p.title[0]);
+    if (!p.shop && originalAlreadyReleased) continue;
+    // Check collisions before resolving any image files or creating media.
+    if ((await db.select({id:posts.id}).from(posts).where(eq(posts.slug,slug)).limit(1)).length) continue;
     const w = p.shop ? byName.get(p.shop) : null, pic = w ? img : desk, at = new Date(day0 - p.ago * 864e5);
     // Trong thân bài, ảnh ghi bằng tên tệp, đổi sang mã ảnh thật.
     const body = await Promise.all(p.body.map(async (b) => { let x = b; for (const m of b.matchAll(/\]\(([\w-]+\.jpg)\)/g)) x = x.replaceAll(`](${m[1]})`, `](${await pic(m[1])})`); return x; }));
-    await db.insert(posts).values({ slug: slugify(p.title[0]), kind: p.kind, craft: p.craft, workshopId: w?.id ?? null, authorId: w ? owner.id : null, villageId: p.village ? vs.get(p.village) ?? null : null, title: p.title[0], titleEn: p.title[1], excerpt: p.excerpt[0], excerptEn: p.excerpt[1], body: body[0], bodyEn: body[1], coverId: await pic(p.cover), tags: p.tags, status: 'published', featured: !!p.featured, views: 0, demo: !!w, publishedAt: at, createdAt: at, updatedAt: at }).onConflictDoNothing();
+    await db.insert(posts).values({ slug, kind: p.kind, craft: p.craft, workshopId: w?.id ?? null, authorId: w ? owner.id : null, villageId: p.village ? vs.get(p.village) ?? null : null, title: p.title[0], titleEn: p.title[1], excerpt: p.excerpt[0], excerptEn: p.excerpt[1], body: body[0], bodyEn: body[1], coverId: await pic(p.cover), tags: p.tags, status: 'published', featured: !!p.featured, views: 0, demo: !!w, publishedAt: at, createdAt: at, updatedAt: at }).onConflictDoNothing();
   }
+  await db.insert(settings).values({key:ORIGINAL_EDITORIAL_MARKER,value:new Date().toISOString()}).onConflictDoNothing();
   return password;
 }

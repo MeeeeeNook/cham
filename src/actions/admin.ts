@@ -8,7 +8,8 @@ import { log } from '@/lib/audit';
 import { redirect } from 'next/navigation';
 import { askJson } from '@/lib/ai';
 import { sendMail } from '@/lib/mail';
-import { seedDemo, seedVillages, wipeDemo } from '@/lib/demo';
+import { seedDemo, seedVillages } from '@/lib/demo';
+import { executeDemoCleanup } from '@/lib/demo-cleanup';
 import { isCraft, isPlan, PLANS, PROVINCES } from '@/lib/format';
 import { simulateTap } from '@/lib/nfc';
 import { notify, staffOf } from '@/lib/notify';
@@ -124,7 +125,8 @@ export const demo = act(async (fd) => {
   const me = await actAdmin();
   const to = String(fd.get('to'));
   if (to === 'villages') return { ok: `Đã có ${await seedVillages()} làng nghề trong danh sách.` };
-  if (to === 'wipe') { await wipeDemo(); await log(me.id, 'Xóa dữ liệu minh họa', ''); return { ok: 'Đã xóa dữ liệu minh họa.' }; }
+  if (to === 'wipe') { await executeDemoCleanup(String(fd.get('preview') ?? ''),me.id); return { ok: 'Đã xóa dữ liệu minh họa.' }; }
+  if (to !== 'seed') throw new Oops('Thao tác không hợp lệ.');
   const pw = await seedDemo();
   return { ok: 'Đã tạo dữ liệu minh họa.', data: { password: pw } };
 });

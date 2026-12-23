@@ -23,7 +23,7 @@ const NAME = { vi: 'Tiếng Việt', en: 'English' } as const;
 export function LangMenu({ now, up }: { now?: Lang; up?: boolean }) {
   const { lang } = useF(), cur = now ?? lang, router = useRouter(), path = usePathname();
   const set = (to: Lang) => { document.cookie = `cham_l=${to};path=/;max-age=31536000;samesite=lax`; const q = new URLSearchParams(location.search); q.delete('lang'); router.replace(path + (q.size ? `?${q}` : ''), { scroll: false }); router.refresh(); };
-  return <Pop title={cur === 'vi' ? 'Ngôn ngữ: Tiếng Việt' : 'Language: English'} className={up ? 'pop up' : 'pop'} label={<><Flag l={cur} />{cur === 'vi' ? 'VI' : 'EN'}</>}>{(['vi', 'en'] as const).map((l) => <button key={l} type="button" lang={l} aria-label={NAME[l]} aria-current={l === cur ? 'true' : undefined} onClick={() => set(l)}><Flag l={l} />{NAME[l]}</button>)}</Pop>;
+  return <Pop title={cur === 'vi' ? 'Ngôn ngữ: Tiếng Việt' : 'Language: English'} className={up ? 'pop up' : 'pop lang-pop'} label={<><Flag l={cur} /><span className="lang-short">{cur === 'vi' ? 'VI' : 'EN'}</span></>}>{(['vi', 'en'] as const).map((l) => <button key={l} type="button" lang={l} aria-label={NAME[l]} aria-current={l === cur ? 'true' : undefined} onClick={() => set(l)}><Flag l={l} />{NAME[l]}</button>)}</Pop>;
 }
 /** Thẻ trong một trang: đánh dấu mục đang đọc. */
 export function SpyTabs({ items, label }: { items: [string, string][]; label: string }) {

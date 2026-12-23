@@ -144,3 +144,19 @@
 @media(min-width:900px){.hbs{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
 @media print{.site,.mainw,body{min-height:0!important;padding-bottom:0!important} .tbar,.foot,.tabs,.preview,.noprint,.crumbs{display:none!important} .hbs{grid-template-columns:1.2fr 1fr;break-inside:avoid} .hb1 section{break-inside:avoid}}
 .pdm{display:grid;gap:38px} .pdm>section{display:grid;gap:14px;align-content:start} .vmap .bx text{paint-order:stroke;stroke:#f4f7fc;stroke-width:4px}
+
+/* Hỏi đáp */
+.faq-controls{background:var(--bg);padding:16px;border-radius:12px;border:1px solid var(--line)}
+.faq-search{display:flex;gap:8px;align-items:center}
+.faq-search .in{min-width:0;flex:1;background:#fff}
+.faq-topics{border:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.faq-topics legend{margin-bottom:7px}
+.faq-topics .btn{white-space:normal;text-align:left}
+.faq-no-results{padding:12px 0;display:grid;gap:12px;justify-items:start}
+
+.faq-controls .faq-topic-select{display:none}
+@media(max-width:700px){.faq-controls .faq-topic-buttons{display:none}.faq-controls .faq-topic-select{display:grid}.faq-topic-select .in{width:100%}}
+
+.village-editorial{margin:0;min-width:0;display:grid;gap:10px;align-content:start}
+.village-editorial img{display:block;width:100%;height:auto;max-height:520px;object-fit:contain;border-radius:12px;background:var(--bg)}
+.village-editorial figcaption{display:grid;gap:4px;line-height:1.5;overflow-wrap:anywhere;font-size:14px}

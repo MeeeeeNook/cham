@@ -1,26 +1,33 @@
 import Link from 'next/link';
-import { OpenHash } from '@/components/site-nav';
 import { Crumbs } from '@/components/ui';
+import { FaqList } from '@/components/faq-list';
+import { FAQ_GROUPS } from '@/lib/faq';
 import { getF, meta } from '@/lib/lang';
+
 export const generateMetadata = meta('Hỏi đáp', 'FAQ');
+
 export default async function Page() {
   const { t } = await getF();
-  const G: [string, [string, string, string?][]][] = [
-    [t('Người mua', 'For buyers'), [
-      [t('Quét tem có cần cài ứng dụng không?', 'Do I need an app to scan?'), t('Không. Mở camera điện thoại, hướng vào mã QR rồi bấm đường dẫn hiện ra. Tem NFC thì chỉ cần áp lưng điện thoại vào. Trang mở trong trình duyệt, không cần đăng nhập.', 'No. Open your phone camera, point it at the QR code and tap the link. For an NFC tag, touch your phone to it. The page opens in your browser and you do not need to sign in.')],
-      [t('Dưới mã QR có 10 ký tự, trong hộp lại có 6 ký tự. Khác nhau thế nào?', 'There are 10 characters under the QR code and 6 in the box. What is the difference?'), t('10 ký tự là số hộ chiếu, như biển số xe, ai cũng xem được và dùng để gõ tay khi không quét được. 6 ký tự là mã sở hữu, chỉ người mua có. Nhập mã này một lần thì món đồ đứng tên bạn.', 'The 10 characters are the passport number. Like a licence plate, anyone can see it, and you can type it if scanning fails. The 6 characters are the claim code, for the buyer only. Enter it once and the piece is in your name.')],
-      [t('Tôi vứt hộp rồi thì bán lại hay tặng kiểu gì?', 'I threw the box away. Can I still resell or give it?'), t('Đã nhập mã một lần là quyền sở hữu nằm trong tài khoản, không cần hộp nữa. Vào Tủ đồ, mở món đó, bấm Sang tên và gửi đường dẫn cho người nhận. Nếu chưa kịp nhập mã mà mất hộp, bấm Mất hộp, mất mã trên trang món đồ để xin xưởng xác nhận.', 'Once you have entered the code, ownership lives in your account and the box no longer matters. Open the piece in your collection, choose Transfer and send the link. If you lost the box before entering the code, choose Lost the box or the code on the page of the piece and ask the workshop to confirm you.')],
-      [t('Mua lại đồ cũ, làm sao biết người bán là chủ thật?', 'I am buying second-hand. How do I know the seller owns it?'), t('Nhờ họ mở Mã xác nhận chủ trong tủ đồ cho bạn quét. Trang sẽ báo người đó đang đứng tên hay không. Mã chỉ có hiệu lực 10 phút nên ảnh chụp màn hình cũ không dùng được.', 'Ask them to open the proof of ownership in their collection and scan it. The page tells you whether they are the registered owner. The code lasts 10 minutes, so an old screenshot will not work.')],
-      [t('Tem QR bị chụp lại dán lên hàng nhái thì sao?', 'What if someone copies a QR code onto a fake?'), t('QR chụp lại được, nên trang luôn nhắc bạn so ảnh và số thứ tự với món đồ. Một mã bị quét ở quá nhiều nơi trong bảy ngày sẽ hiện cảnh báo. Món đắt tiền nên có thêm chip NFC: mỗi lần chạm ra một mã mới, chép lại đường dẫn cũng vô ích.', 'A QR code can be photographed, so the page always asks you to compare the photo and number with the piece. A code scanned in too many places within seven days shows a warning. Valuable pieces should carry an NFC chip: every tap gives a new code, so a copied link does not work.')],
-      [t('Nhận diện bằng ảnh có nói được thật hay giả không?', 'Can photo recognition tell real from fake?'), t('Không. AI chỉ đoán món đồ thuộc nghề nào và tìm món trông giống. Muốn biết thật giả thì phải có tem.', 'No. The AI only guesses the craft and finds similar pieces. Only the tag can tell you whether a piece is genuine.')],
-      [t('Mua hàng trên CHẠM bằng cách nào?', 'How do I buy?'), t('CHẠM không bán hàng, bạn mua thẳng của xưởng. Thấy món nào thích, bấm Hỏi xưởng để họ liên hệ, hoặc đặt lịch tới tận nơi.', 'CHẠM does not sell. You buy directly from the workshop. If you like a piece, choose Ask the workshop and they will get back to you, or plan a visit.')],
-      [t('Dòng “Đã xác minh” trên trang xưởng nghĩa là gì?', 'What does “Verified” on a workshop page mean?'), t('CHẠM đã gọi điện cho xưởng, đối chiếu tên, địa chỉ, nghề và ảnh nơi làm việc trước khi cho lên trang. Từng sản phẩm, và mỗi lần xưởng sửa tên hay lời kể, đều được đọc lại. Đó không phải giấy chứng nhận chất lượng, và chúng tôi không thẩm định giá trị món đồ.', 'We called the workshop and checked its name, address, craft and photos of the place before it went live. Every product is read before it is published, and so is any change to the workshop’s name or story. It is not a certificate of quality, and we do not appraise pieces.'), 'xac-minh'],
-      [t('Tôi lỡ sang tên nhầm người thì sao?', 'I transferred a piece to the wrong person. What now?'), t('Chưa ai bấm nhận thì vào Tủ đồ bấm Hủy, đường dẫn hết tác dụng ngay. Đã có người nhận thì chỉ họ mới chuyển lại được, nên gửi đường dẫn cho đúng người và đừng đăng công khai.', 'If nobody has accepted yet, choose Cancel in your collection and the link stops working at once. Once accepted, only the new owner can send it back, so give the link to the right person and never post it in public.')]]],
-    [t('Xưởng', 'For workshops'), [
-      [t('Làm tem mất bao lâu?', 'How long does it take to make tags?'), t('Đăng sản phẩm khoảng mười phút. CHẠM duyệt xong thì bấm Cấp hộ chiếu, gõ số chiếc rồi in. Mỗi chiếc ra một mã khác nhau.', 'About ten minutes to list a product. Once we approve it, choose Issue passports, enter the quantity and print. Every piece gets a different code.')],
-      [t('Tôi không viết được tiếng Anh?', 'I cannot write English.'), t('Viết tiếng Việt trước, bấm Dịch giúp các ô còn trống, rồi đọc lại. Nhờ con cháu hoặc hướng dẫn viên quen đọc hộ một lượt càng tốt. CHẠM chỉ kiểm tra, không viết thay.', 'Write in Vietnamese, press Translate the empty English fields, then read it over. It helps to have a relative or a guide check it. We review the text but do not write it for you.')],
-      [t('NFC loại nào chống được hàng giả?', 'Which NFC chip stops fakes?'), t('Loại NTAG 424 DNA. Chip này giữ một khóa bí mật và ký lên số đếm ở mỗi lần chạm, nên đường dẫn lần nào cũng khác và chỉ dùng được một lần. Thẻ NFC thường như NTAG213 chỉ giữ một đường dẫn cố định, tiện như QR nhưng chép được.', 'NTAG 424 DNA. The chip holds a secret key and signs its counter on every tap, so each link is different and works once. Ordinary NFC tags such as NTAG213 hold one fixed link. They are as handy as a QR code, but can be copied.')],
-      [t('Hết hạn gói thì tem đã dán có mất không?', 'Do my tags stop working when my plan ends?'), t('Không. Hộ chiếu đã cấp vẫn mở được mãi. Hết hạn chỉ là chưa cấp thêm được tem mới.', 'No. Passports you have issued stay open. You just cannot issue new ones until you renew.')]]],
-  ];
-  return <main className="wrap" style={{ paddingBottom: 48 }}><OpenHash /><Crumbs items={[[t('Trang chủ', 'Home'), '/'], [t('Hỏi đáp', 'FAQ')]]} /><div className="head" style={{ paddingTop: 4 }}><h1>{t('Hỏi đáp', 'Questions and answers')}</h1></div><div style={{ maxWidth: 760 }} className="stack l">{G.map(([h, l]) => <section key={h}><h2>{h}</h2><div className="faqs">{l.map(([q, a, id]) => <details key={q} id={id}><summary>{q}</summary><p>{a}</p></details>)}</div></section>)}<p>{t('Chưa thấy câu trả lời? ', 'Still not sure? ')}<Link className="link" href="/lien-he">{t('Nhắn cho CHẠM', 'Write to us')}</Link></p></div></main>;
+  const groups = FAQ_GROUPS.map((g) => ({
+    id: g.id, title: t(...g.title), entries: g.entries.map(({ id, q, a }) => ({ id, q: t(...q), a: t(...a) })),
+  }));
+  const labels = {
+    search: t('Tìm câu trả lời', 'Find an answer'),
+    placeholder: t('Ví dụ: mất mã, sang tên, tem QR', 'For example: lost code, transfer, QR tag'),
+    clear: t('Xóa', 'Clear'),
+    topics: t('Chọn chủ đề', 'Choose a topic'),
+    all: t('Tất cả', 'All topics'),
+    noResults: t('Chưa tìm thấy câu hỏi phù hợp. Hãy thử từ khác hoặc xem tất cả.', 'No matching questions. Try a different term or browse all topics.'),
+    count: t('{n} câu hỏi', '{n} questions'),
+    countOne: t('1 câu hỏi', '1 question'),
+  };
+  return <main className="wrap" style={{ paddingBottom: 48 }}>
+    <Crumbs items={[[t('Trang chủ', 'Home'), '/'], [t('Hỏi đáp', 'FAQ')]]} />
+    <div className="head" style={{ paddingTop: 4 }}>
+      <h1>{t('Hỏi đáp', 'Questions and answers')}</h1>
+      <p>{t('Từ lúc quét một chiếc tem tới lúc tặng lại món đồ, bạn có thể tìm hướng dẫn tại đây.', 'From scanning your first tag to passing on a piece, find answers here.')}</p>
+    </div>
+    <FaqList groups={groups} labels={labels} />
+    <p style={{ marginTop: 28 }}>{t('Chưa thấy câu trả lời? ', 'Still not sure? ')}<Link className="link" href="/lien-he">{t('Nhắn cho CHẠM', 'Write to us')}</Link></p>
+  </main>;
 }

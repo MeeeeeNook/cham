@@ -10,15 +10,15 @@ import { admins, notify } from '@/lib/notify';
 import { addEvent, issueBatch, planOf } from '@/lib/passport';
 import { attachTag, cleanUid } from '@/lib/tag';
 import { L } from '@/lib/fmt';
-import { code, int, isId, mustId, normPhone, Oops, sha, slugify, str, token, uid, year } from '@/lib/util';
+import { code, int, isId, mustId, Oops, sha, slugify, str, token, uid, year } from '@/lib/util';
+import { canLeaveDemoPhoneBlank, readWorkshopPhone } from '@/lib/workshop-phone';
 
 /* ---------- Hồ sơ xưởng ---------- */
-async function profile(fd: FormData) {
+async function profile(fd: FormData, allowBlankPhone = false) {
   const craft = String(fd.get('craft') ?? ''), province = String(fd.get('province') ?? '');
   if (!isCraft(craft)) throw new Oops('Chọn nghề của xưởng.');
   if (!PROVINCES.includes(province)) throw new Oops('Chọn tỉnh thành.');
-  const phone = normPhone(str(fd, 'phone', 'số điện thoại', { required: true }));
-  if (!phone) throw new Oops('Số điện thoại chưa đúng. Cần 10 số, bắt đầu bằng 0.');
+  const phone = readWorkshopPhone(fd, allowBlankPhone);
   const villageId = uid(fd, 'village');
   if (villageId) { const [v] = await db.select({ id: villages.id }).from(villages).where(eq(villages.id, villageId)); if (!v) throw new Oops('Làng nghề không còn trong danh sách.'); }
   return {
@@ -60,8 +60,8 @@ export const createWorkshop = act(async (fd) => {
 });
 const REVIEWED = ['name', 'craft', 'villageId', 'founded', 'tagline', 'taglineEn', 'about', 'aboutEn', 'heritage', 'heritageEn', 'timeline'] as const;
 export const saveWorkshop = act(async (fd) => {
-  const { workshop: w, user } = await actWorkshop(fd, { owner: true });
-  const p = await profile(fd);
+  const { workshop: w, user, isOwner } = await actWorkshop(fd, { owner: true });
+  const p = await profile(fd, canLeaveDemoPhoneBlank(w, { demo: user.demo, isOwner }));
   const again = w.status === 'rejected', x = fd.get('full') ? await page(fd) : null;
   // Xưởng đã duyệt: tên, nghề, lời kể đổi thì chờ CHẠM đọc, phần còn lại (ảnh, giờ mở cửa, liên hệ) lên ngay.
   const next: Record<string, unknown> = { ...p, ...x?.set }, wait: Record<string, unknown> = {};

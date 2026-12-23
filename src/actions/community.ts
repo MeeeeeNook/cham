@@ -5,13 +5,14 @@ import { claimRequests, comments, db, follows, images, inquiries, nfcTags, passp
 import { act } from '@/lib/act';
 import { actAdmin, actUser, actWorkshop, clientIp, getUser } from '@/lib/auth';
 import { L } from '@/lib/fmt';
-import { isCraft, today } from '@/lib/format';
+import { isCraft } from '@/lib/format';
 import { guard } from '@/lib/limit';
 import { simulateTap } from '@/lib/nfc';
 import { log } from '@/lib/audit';
 import { admins, notify, staffOf } from '@/lib/notify';
 import { addEvent, cleanCode, settle } from '@/lib/passport';
 import { isKind } from '@/lib/posts';
+import { sendInquiry } from '@/lib/inquiry';
 import { nfcMaster } from '@/lib/tap';
 import { code, int, mustId, Oops, slugify, str, uid } from '@/lib/util';
 
@@ -134,15 +135,7 @@ export const follow = act(async (fd) => {
 /* ---------- Hỏi xưởng, đặt lịch thăm ---------- */
 export const ask = act(async (fd) => {
   await guard(`ask:${await clientIp()}`, 12, 3600);
-  const u = await getUser(), workshopId = mustId(fd, 'workshop'), k = String(fd.get('kind')), kind = k === 'visit' || k === 'wholesale' ? k : 'question' as const;
-  const [w] = await db.select().from(workshops).where(and(eq(workshops.id, workshopId), eq(workshops.status, 'approved')));
-  if (!w) throw new Oops(L('Xưởng này tạm thời không nhận tin.', 'This workshop is not taking messages right now.'));
-  const productId = uid(fd, 'product'), visitOn = kind === 'visit' ? str(fd, 'visitOn', 'ngày đến', { required: true }) : null;
-  if (visitOn && (!/^\d{4}-\d{2}-\d{2}$/.test(visitOn) || visitOn < today())) throw new Oops(L('Ngày đến chưa đúng. Chọn từ hôm nay trở đi.', 'Please choose a date from today onwards.'));
-  const contact = str(fd, 'contact', 'số điện thoại hoặc email', { max: 120, required: kind !== 'question' || !u });
-  await db.insert(inquiries).values({ workshopId, productId, userId: u?.id, kind, name: str(fd, 'name', 'họ tên', { required: true, max: 80 }), contact: contact || u?.phone || u?.email || '', message: str(fd, 'message', 'nội dung', { required: true, min: 5, max: 1500 }), visitOn, people: kind === 'visit' ? int(fd, 'people', 'số người', { min: 1, max: 200 }) : null });
-  await notify([...(await staffOf(workshopId)), ...(w.demo ? await admins() : [])], { title: { question: L('Có câu hỏi mới', 'New question'), visit: L('Có người xin đến thăm xưởng', 'New visit request'), wholesale: L('Có người hỏi mua số lượng lớn', 'New wholesale request') }[kind], body: String(fd.get('message')).slice(0, 120), href: `/xuong/${w.slug}/khach-hoi` });
-  return { ok: kind === 'visit' ? L('Đã gửi. Xưởng sẽ liên hệ để chốt giờ.', 'Sent. The workshop will contact you to confirm a time.') : u ? L('Đã gửi cho xưởng. Trả lời sẽ hiện ở mục Tin nhắn và yêu cầu.', 'Sent. The answer will appear under Messages and requests.') : L('Đã gửi cho xưởng. Xưởng sẽ liên hệ theo số hoặc email bạn để lại.', 'Sent. The workshop will reply to the phone number or email you left.') };
+  return sendInquiry(fd, await getUser());
 });
 export const answer = act(async (fd) => {
   const { workshop: w } = await actWorkshop(fd), id = mustId(fd);

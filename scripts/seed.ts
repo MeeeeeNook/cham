@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { SHOPS } from '@/lib/demo-data';
 import { recognizeManualDemo } from '@/lib/demo-legacy';
 import { allowDemoAddition } from '@/lib/demo-seed-policy';
+import { seedRegionalVillages } from '@/lib/regional-villages';
 import { slugify } from '@/lib/util';
 
 async function once(key: string, run: () => Promise<unknown>, say: string) {
@@ -18,6 +19,7 @@ async function once(key: string, run: () => Promise<unknown>, say: string) {
 async function main() {
   if (!dbUrl()) return;
   await once('villages_3', seedVillages, '[làng nghề] Đã cập nhật danh sách.');
+  if (process.env.SEED_REGIONAL_VILLAGES !== '0' && (process.env.VERCEL_ENV !== 'preview' || process.env.SEED_REGIONAL_VILLAGES === '1')) await once('villages_regional_1', seedRegionalVillages, '[làng nghề] Đã kiểm tra các làng nghề miền Trung và miền Nam; chỉ thêm hồ sơ mới.');
   const baseSlugs = SHOPS.map(s => slugify(s.name));
   const base = await db.select({ id: workshops.id }).from(workshops).where(and(eq(workshops.demo, true), inArray(workshops.slug, baseSlugs))).limit(1);
   const [marker] = await db.select().from(settings).where(eq(settings.key, 'demo_4'));

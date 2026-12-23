@@ -1,3 +1,4 @@
+import { indexingMetadata, workshopIndexable } from '@/lib/demo-seo';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -18,7 +19,7 @@ type Props = { params: Promise<{ slug: string }> };
 const load = cache((slug: string) => db.query.workshops.findFirst({ where: and(eq(workshops.slug, slug), eq(workshops.status, 'approved')), with: { village: true, artisans: { orderBy: artisans.createdAt } } }));
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const w = await load((await params).slug), { c } = await getF();
-  return w ? { title: w.name, description: c(w.tagline, w.taglineEn) || c(w.about, w.aboutEn).slice(0, 160), openGraph: { title: w.name, images: w.coverId ? [`/anh/${w.coverId}`] : [] } } : {};
+  return w ? { ...indexingMetadata(workshopIndexable(w)), title: w.name, description: c(w.tagline, w.taglineEn) || c(w.about, w.aboutEn).slice(0, 160), openGraph: { title: w.name, images: w.coverId ? [`/anh/${w.coverId}`] : [] } } : {};
 }
 const host = (s: string) => { try { return new URL(s).hostname.replace(/^www\./, ''); } catch { return s; } };
 export default async function Page({ params }: Props) {

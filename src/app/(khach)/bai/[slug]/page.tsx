@@ -1,3 +1,5 @@
+import { indexingMetadata } from '@/lib/demo-seo';
+import { articleIndexableSql } from '@/lib/demo-seo-db';
 import { isRealAdmin, publicAuthorName } from '@/lib/admin-role';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -13,7 +15,7 @@ import { eligiblePublicLikes } from '@/lib/article-engagement-db';
 import { Md } from '@/components/md';
 import { PublicTranslation } from '@/components/public-translation';
 import { byline, Crumbs, PostCard, ProductCard } from '@/components/ui';
-import { comments, db, posts, products, reactions } from '@/db';
+import { comments, db, posts, products, reactions, users, workshops } from '@/db';
 import { getUser } from '@/lib/auth';
 import { getF } from '@/lib/lang';
 import { kindName, minutes } from '@/lib/posts';
@@ -23,8 +25,10 @@ import { postWith, published, shown } from '@/lib/shop';
 type Props = { params: Promise<{ slug: string }> };
 const load = cache((slug: string) => db.query.posts.findFirst({ where: and(eq(posts.slug, slug), published), with: { workshop: true, village: true, author: { columns: { name: true, role: true, demo: true, guest: true, locked: true } } } }));
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const p = await load((await params).slug), { c } = await getF();
-  return p ? { title: c(p.title, p.titleEn), description: c(p.excerpt, p.excerptEn), openGraph: { type: 'article', title: c(p.title, p.titleEn), description: c(p.excerpt, p.excerptEn), images: p.coverId ? [`/anh/${p.coverId}`] : [] } } : {};
+  const slug=(await params).slug,{c}=await getF();
+  // Only the SQL eligibility boolean leaves the private author join.
+  const [p]=await db.select({title:posts.title,titleEn:posts.titleEn,excerpt:posts.excerpt,excerptEn:posts.excerptEn,coverId:posts.coverId,indexable:articleIndexableSql}).from(posts).leftJoin(workshops,eq(workshops.id,posts.workshopId)).leftJoin(users,eq(users.id,posts.authorId)).where(and(eq(posts.slug,slug),published)).limit(1);
+  return p ? { ...indexingMetadata(p.indexable===true), title: c(p.title, p.titleEn), description: c(p.excerpt, p.excerptEn), openGraph: { type: 'article', title: c(p.title, p.titleEn), description: c(p.excerpt, p.excerptEn), images: p.coverId ? [`/anh/${p.coverId}`] : [] } } : {};
 }
 export default async function Page({ params }: Props) {
   const f = await getF(), { c, day, en, t, num } = f, p = await load((await params).slug);

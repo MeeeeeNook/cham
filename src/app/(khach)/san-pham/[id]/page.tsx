@@ -1,3 +1,4 @@
+import { indexingMetadata, workshopIndexable } from '@/lib/demo-seo';
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import Link from 'next/link';
@@ -21,7 +22,7 @@ type Props = { params: Promise<{ id: string }> };
 const load = cache((k: string) => db.query.products.findFirst({ where: and(isId(k) ? eq(products.id, k) : eq(products.slug, k), eq(products.status, 'active')), with: { images: { orderBy: (i, { asc }) => asc(i.position) }, workshop: { with: { village: true } }, artisan: true } }));
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await load((await params).id), { c } = await getF();
-  return p ? { title: c(p.name, p.nameEn), description: c(p.summary, p.summaryEn), alternates: { canonical: `/san-pham/${p.slug ?? p.id}` }, openGraph: { title: c(p.name, p.nameEn), description: c(p.summary, p.summaryEn), images: p.images.slice(0, 1).map((i) => `/anh/${i.imageId}`) } } : {};
+  return p ? { ...indexingMetadata(workshopIndexable(p.workshop)), title: c(p.name, p.nameEn), description: c(p.summary, p.summaryEn), alternates: { canonical: `/san-pham/${p.slug ?? p.id}` }, openGraph: { title: c(p.name, p.nameEn), description: c(p.summary, p.summaryEn), images: p.images.slice(0, 1).map((i) => `/anh/${i.imageId}`) } } : {};
 }
 export default async function Page({ params }: Props) {
   const { c, craftName, num, t } = await getF(), { id: k } = await params, p = await load(k);

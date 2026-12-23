@@ -1,3 +1,4 @@
+import { DISCLOSED_NO_INDEX } from '@/lib/demo-seo';
 import Link from 'next/link';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { TryTap } from '@/components/try-tap';
@@ -6,7 +7,7 @@ import { db, passports, products, workshops } from '@/db';
 import { getF, meta } from '@/lib/lang';
 import { showCode, siteUrl } from '@/lib/passport';
 import { activePublicPassport, publicSimulatorTag } from '@/lib/catalog-nfc';
-export const generateMetadata = meta('Tem để quét thử', 'Tags to try');
+export const generateMetadata = meta('Tem để quét thử', 'Tags to try',{robots:DISCLOSED_NO_INDEX});
 /** Mỗi dòng sản phẩm một tem đang chạy, kèm mã sở hữu để thử cả bước nhận và sang tên. */
 export default async function Page() {
   const { t, c } = await getF(), base = await siteUrl();

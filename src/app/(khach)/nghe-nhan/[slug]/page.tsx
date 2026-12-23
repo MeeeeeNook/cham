@@ -1,3 +1,4 @@
+import { indexingMetadata, workshopIndexable } from '@/lib/demo-seo';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -12,7 +13,7 @@ type Props = { params: Promise<{ slug: string }> };
 const load = cache(async (slug: string) => { const k = makerKey(slug); return k ? db.query.artisans.findFirst({ where: like(sql`${artisans.id}::text`, `${k}%`), with: { workshop: { with: { village: true } } } }) : undefined; });
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const a = await load((await params).slug), { c, t } = await getF();
-  return a ? { title: a.workshop.demo?t(a.name+" (minh họa)",a.name+" (demo)"):a.name, description: a.workshop.demo?t("Nhân vật hư cấu, thuộc xưởng minh họa CHẠM.","Fictional person from a CHẠM demonstration workshop."):c(a.bio, a.bioEn).slice(0, 160) || a.workshop.name } : {};
+  return a ? { ...indexingMetadata(workshopIndexable(a.workshop)), title: a.workshop.demo?t(a.name+" (minh họa)",a.name+" (demo)"):a.name, description: a.workshop.demo?t("Nhân vật hư cấu, thuộc xưởng minh họa CHẠM.","Fictional person from a CHẠM demonstration workshop."):c(a.bio, a.bioEn).slice(0, 160) || a.workshop.name } : {};
 }
 export default async function Page({ params }: Props) {
   const { c, craftName, num, t } = await getF(), a = await load((await params).slug);

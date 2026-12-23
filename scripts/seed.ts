@@ -3,6 +3,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { db, dbUrl, settings, workshops } from '@/db';
 import { seedDemo, seedVillages } from '@/lib/demo';
 import { seedDemoExpansion } from '@/lib/demo-expansion';
+import { seedDemoShopSupplement } from '@/lib/demo-shop-supplement-import';
 import { readDemoGuideFiles, seedDemoGuides } from '@/lib/demo-guides-import';
 import { join } from 'node:path';
 import { SHOPS } from '@/lib/demo-data';
@@ -29,6 +30,11 @@ async function seedCatalogDemoThumbs(){
     const r=await seedDemoCatalogThumbnails();
     if(r?.examined)console.log(`[ảnh thu nhỏ minh họa] Đã tạo ${r.inserted} ảnh; xem trước ${r.examined}, giữ nguyên ảnh gốc.`);
   }catch{console.warn('[ảnh thu nhỏ minh họa] Chưa tạo được ảnh thu nhỏ; giữ nguyên ảnh gốc.');}
+}
+async function seedApprovedSupplement(){
+  const r=await seedDemoShopSupplement();
+  if(r.status==='inserted')console.log('[bổ sung minh họa] Đã thêm 5 ý tưởng sản phẩm và 5 bài do CHẠM biên soạn.');
+  else if(r.status==='deferred')console.warn('[bổ sung minh họa] Chưa nạp; phạm vi mục tiêu không còn khớp.');
 }
 async function main() {
   if (!dbUrl()) return;
@@ -72,7 +78,7 @@ async function main() {
       const r=await applyLegacyEditorialCorrections();
       console.log(`[đính chính biên tập cũ] Đã cập nhật ${r.updated.length} bài, bỏ qua ${r.skipped.length} bài không khớp hoặc đã cập nhật.`);
     }
-    if(base.length && verified)await seedCatalogDemoThumbs();
+    if(base.length && verified) { await seedApprovedSupplement(); await seedCatalogDemoThumbs(); }
     return;
   }
   // Do not revive a removed demo, and do not create demo data by default on
@@ -84,6 +90,7 @@ async function main() {
     console.log(`[cộng đồng minh họa] Đã thêm ${r.inserted.length} bài, bỏ qua ${r.skipped.length} bài.`);
   }
   if (expansion && await seedDemoExpansion()) console.log('[minh họa] Đã thêm 5 xưởng, 10 món và 20 hồ sơ minh họa.');
+  if(expansion)await seedApprovedSupplement();
   await seedCatalogDemoThumbs();
 }
 main().then(() => process.exit(0), (e) => { console.error('[nạp dữ liệu]', e); process.exit(1); });

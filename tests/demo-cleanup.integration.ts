@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { seedDemo, ORIGINAL_EDITORIAL_MARKER } from '@/lib/demo';
 import { POSTS } from '@/lib/demo-posts';
 import { slugify } from '@/lib/util';
+import { SHOP_SUPPLEMENT_RELEASE,SUPPLEMENT_SHOPS } from '@/lib/demo-shop-supplement';
 async function main(){
  const url=new URL(dbUrl()||'https://invalid.invalid');
  assert.ok(['localhost','127.0.0.1'].includes(url.hostname)&&url.pathname==='/cham_cleanup_test','Disposable local database required');
@@ -49,10 +50,14 @@ async function main(){
  const pp=await db.select().from(passports).where(eq(passports.batchId,batch.id));assert.equal(pp.length,5);
  await db.transaction(async tx=>{await tx.update(passports).set({ownerId:buyer.id,claimedAt:new Date()}).where(eq(passports.id,pp[0].id));await addEvent(tx,pp[0],'claimed','',buyer.id);});
  await db.insert(transfers).values({id:randomUUID(),passportId:pp[0].id,fromUser:buyer.id,expiresAt:new Date(Date.now()+3600000)});
+ const supplementMarker=await db.query.settings.findFirst({where:eq(settings.key,SHOP_SUPPLEMENT_RELEASE)});
+ const supplementProducts=await db.select().from(products).where(inArray(products.slug,SUPPLEMENT_SHOPS.map(s=>s.productSlug)));
+ const supplementPosts=await db.select().from(posts).where(inArray(posts.slug,SUPPLEMENT_SHOPS.map(s=>s.journalSlug)));
+ assert.equal(supplementProducts.length,supplementMarker?5:0);assert.equal(supplementPosts.length,supplementMarker?5:0);
  const before=await previewDemoCleanup();
- assert.deepEqual(before.blockers,{});assert.equal(before.counts.accounts,23);assert.equal(before.counts.shops,10);assert.equal(before.counts.products,32);assert.ok(before.counts.passports>=5);assert.equal(before.counts.collections,1);assert.ok(before.counts.imagesRetained>=1);assert.ok(before.targets.some(x=>x.label===demoPost.title));assert(!JSON.stringify(before).includes(real.email!));assert(!JSON.stringify(before).includes(pp[0].claimCode));
+ assert.deepEqual(before.blockers,{});assert.equal(before.counts.accounts,23);assert.equal(before.counts.shops,10);assert.equal(before.counts.products,32+supplementProducts.length);assert.ok(before.counts.passports>=5);assert.equal(before.counts.collections,1);assert.ok(before.counts.imagesRetained>=1);assert.ok(before.targets.some(x=>x.label===demoPost.title));assert(!JSON.stringify(before).includes(real.email!));assert(!JSON.stringify(before).includes(pp[0].claimCode));
  await assert.rejects(executeDemoCleanup(before.signature,real.id),/Chỉ quản trị viên thật/);
- console.log('PASS exact actual 20-account expansion + base, 10 shops, 32 products, five new passports and unflagged demo post; preview no secrets');
+ console.log('PASS exact actual 20-account expansion + base, 10 shops, expected base plus reviewed supplement products, five new passports and unflagged demo post; preview no secrets');
  // A stale preview must fail even when additions are demo-only.
  const [newPost]=await db.insert(posts).values({slug:'qa-test-stale',title:'New demo post',kind:'community',authorId:buyer.id,status:'published'}).returning();
  await assert.rejects(executeDemoCleanup(before.signature,admin.id),/Dữ liệu đã thay đổi/);
@@ -95,6 +100,9 @@ async function main(){
  const proof=await executeDemoCleanup(final.signature,admin.id);assert.equal(proof.accounts,23);
  assert(await db.query.settings.findFirst({where:eq(settings.key,ORIGINAL_EDITORIAL_MARKER)}));
  const after=await previewDemoCleanup();assert.equal(after.has,false);assert.equal(after.counts.editorialRetained,guideCount);
+ assert.equal((await db.select().from(products).where(inArray(products.slug,SUPPLEMENT_SHOPS.map(s=>s.productSlug)))).length,0);
+ assert.equal((await db.select().from(posts).where(inArray(posts.slug,SUPPLEMENT_SHOPS.map(s=>s.journalSlug)))).length,0);
+ if(supplementMarker)assert.deepEqual(await db.query.settings.findFirst({where:eq(settings.key,SHOP_SUPPLEMENT_RELEASE)}),supplementMarker);
  assert(await db.query.users.findFirst({where:eq(users.id,real.id)}));assert(await db.query.workshops.findFirst({where:eq(workshops.id,realShop.id)}));assert(await db.query.products.findFirst({where:eq(products.id,realProduct.id)}));
  assert(await db.query.collections.findFirst({where:eq(collections.id,realList.id)}));assert(await db.query.posts.findFirst({where:eq(posts.id,guide.id)}));assert(await db.query.images.findFirst({where:eq(images.id,image.id)}));
  assert(!(await db.query.posts.findFirst({where:eq(posts.id,demoPost.id)})));assert(!(await db.query.comments.findFirst({where:eq(comments.id,demoComment.id)})));

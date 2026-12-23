@@ -1,0 +1,41 @@
+/** Local fixture only; prior schema checkout must be exact ninth 898e482. */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import pg from 'pg';
+const prior=process.env.PRIOR_SCHEMA_DIR, old=new URL(process.env.DATABASE_URL||'http://invalid'), copy=new URL(process.env.ARTICLE_COPY_DB||'http://invalid');
+assert.equal(old.hostname,'127.0.0.1');assert.equal(old.pathname,'/cham_article_upgrade_test');assert.equal(copy.hostname,'127.0.0.1');assert.equal(copy.pathname,'/cham_article_copy_test');
+assert.equal(execFileSync('git',['-C',prior,'rev-parse','HEAD'],{encoding:'utf8'}).trim().slice(0,7),'898e482');
+assert(!Object.keys(process.env).some(k=>/^CHAM.*_URL/.test(k)&&process.env[k]));
+const migrate=(cwd,env=process.env)=>execFileSync(process.execPath,['scripts/migrate.mjs'],{cwd,env,stdio:'inherit'});
+migrate(prior);
+const a=new pg.Client({connectionString:old.href}), b=new pg.Client({connectionString:copy.href});await a.connect();
+try{
+ const uid=(await a.query("insert into cham.users(name,email,password_hash) values('QA old article','qa-old-article@example.invalid','local') returning id")).rows[0].id;
+ const id=(await a.query("insert into cham.posts(slug,kind,title,author_id,body,status,views) values('qa-old-article','guide','QA old',$1,'Original content','published',1943) returning id",[uid])).rows[0].id;
+ const oldSnapshot=(await a.query('select * from cham.posts where id=$1',[id])).rows[0];assert(!('qualified_engaged_views' in oldSnapshot));
+ const wid=(await a.query("insert into cham.workshops(slug,name,owner_id,craft,address,province,phone,status) values('qa-old-workshop','QA old workshop',$1,'gom','Fixture','Hà Nội','0900000000','approved') returning id",[uid])).rows[0].id;
+ const pid=(await a.query("insert into cham.products(workshop_id,name,craft) values($1,'QA old product','gom') returning id",[wid])).rows[0].id;
+ const bid=(await a.query("insert into cham.batches(workshop_id,product_id,quantity,made_on) values($1,$2,1,'2026-12-24') returning id",[wid,pid])).rows[0].id;
+ const passport=(await a.query("insert into cham.passports(code,claim_code,serial,workshop_id,product_id,batch_id,snapshot,snapshot_hash) values('QAFIXT1234','QATEST',1,$1,$2,$3,'{}','fixture-only') returning id",[wid,pid,bid])).rows[0].id;
+ await a.query("insert into cham.scans(passport_id,workshop_id,via,visitor) values($1,$2,'qr','legacy-qr'),($1,$2,'nfc','legacy-nfc')",[passport,wid]);
+ await a.query("insert into cham.images(owner_id,mime,bytes,size,secret,claim_evidence) values($1,'image/jpeg',$2,4,false,false),($1,'image/jpeg',$2,4,true,false),($1,'image/jpeg',$2,4,true,true)",[uid,Buffer.from([255,216,255,217])]);
+ const oldScans=(await a.query('select * from cham.scans order by id')).rows, oldImages=(await a.query('select * from cham.images order by id')).rows;
+ migrate(process.cwd());
+ const newScans=(await a.query('select * from cham.scans order by id')).rows, newImages=(await a.query('select * from cham.images order by id')).rows;
+ assert.deepEqual(newScans.map(({provenance,test_activity,...r})=>{assert.equal(provenance,null);assert.equal(test_activity,null);return r;}),oldScans);
+ assert.deepEqual(newImages.map(({report_evidence,...r})=>{assert.equal(report_evidence,false);return r;}),oldImages);
+ await a.query("insert into cham.scans(passport_id,workshop_id,via,visitor,provenance,test_activity) values($1,$2,'nfc','new-sim','nfc_simulated',true)",[passport,wid]);
+ await a.query("insert into cham.images(owner_id,mime,bytes,size,secret,report_evidence) values($1,'image/jpeg',$2,4,true,true)",[uid,Buffer.from([255,216,255,217])]);
+ const migrated=(await a.query('select * from cham.posts where id=$1',[id])).rows[0];
+ const {qualified_engaged_views,engagement_since,...rest}=migrated;assert.deepEqual(rest,oldSnapshot);assert.equal(qualified_engaged_views,0);assert(engagement_since instanceof Date);
+ await a.query('update cham.posts set qualified_engaged_views=7 where id=$1',[id]);await a.query('insert into cham.article_read_windows(post_id, digest,expires_at) values($1,$2,now()+interval \'30 minutes\')',[id,randomUUID()]);
+ const snapshot=(await a.query('select * from cham.posts where id=$1',[id])).rows[0];
+ migrate(process.cwd(),{...process.env,CHAM_DATABASE_URL:copy.href});await b.connect();
+ assert.deepEqual((await b.query('select * from cham.posts where id=$1',[id])).rows[0],snapshot);
+ assert.deepEqual((await b.query('select * from cham.scans order by id')).rows,(await a.query('select * from cham.scans order by id')).rows);
+ assert.deepEqual((await b.query('select * from cham.images order by id')).rows,(await a.query('select * from cham.images order by id')).rows);
+ assert.equal((await b.query('select count(*)::int as n from cham.article_read_windows')).rows[0].n,0);
+ assert.equal((await a.query('select count(*)::int as n from cham.article_read_windows')).rows[0].n,1);
+ console.log('PASS 0007→0010 preserves exact legacy post/request tally, scan records (new flags null), image bytes/privacy flags (new report=false); shared→dedicated copies legacy/new aggregates, scan provenance and image purposes, skips temporary tokens, old DB unchanged.');
+}finally{await a.end();await b.end().catch(()=>{});}

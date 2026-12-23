@@ -33,11 +33,11 @@ export async function ShopCard({ w, n }: { w: CardShop; n?: number }) {
   const { c, craftName, t } = await getF();
   return <Link className="sc" href={`/nha-ban/${w.slug}`}><span className="im"><Photo id={w.coverId} craft={w.craft} alt="" /></span><span className="tx"><h3>{w.name}</h3><span className="m">{craftName(w.craft)}, {w.village ? `${w.village.name}, ` : ''}{w.province}{w.demo && !hasDemoLabel(w.name) && <DemoBadge label={t('Minh họa','Demo')} />}</span>{w.tagline && <p>{c(w.tagline, w.taglineEn)}</p>}{!!n && <span className="m">{t(`${n} sản phẩm`, `${n} product${n > 1 ? 's' : ''}`)}</span>}</span></Link>;
 }
-export type CardPost = { slug: string; kind: string; title: string; titleEn: string; excerpt: string; excerptEn: string; body: string; craft: string; coverId: string | null; workshop?: { name: string } | null; author?: PublicAuthor | null };
+export type CardPost = { slug: string; kind: string; title: string; titleEn: string; excerpt: string; excerptEn: string; body: string; craft: string; coverId: string | null; demo?: boolean; workshop?: { name: string; demo?: boolean } | null; author?: PublicAuthor | null };
 export const byline = (p: CardPost) => p.workshop?.name ?? publicAuthorName(p.author);
 export async function PostCard({ p, look = '' }: { p: CardPost; look?: '' | 'big' | 'row1' }) {
   const f = await getF(), { c, t } = f;
-  return <Link className={`ac ${look}`} href={`/bai/${p.slug}`}><span className="im"><Photo id={p.coverId} craft={p.craft || 'khac'} alt="" /></span><span className="k">{kindName(f, p.kind)}</span><h3>{c(p.title, p.titleEn)}</h3>{look !== 'row1' && p.excerpt && <p>{c(p.excerpt, p.excerptEn)}</p>}<span className="m">{byline(p)}{minutes(p.body) > 1 && t(`, ${minutes(p.body)} phút đọc`, `, ${minutes(p.body)} min read`)}</span></Link>;
+  return <Link className={`ac ${look}`} href={`/bai/${p.slug}`}><span className="im"><Photo id={p.coverId} craft={p.craft || 'khac'} alt="" /></span><span className="k">{kindName(f, p.kind)}</span><h3>{c(p.title, p.titleEn)}</h3>{look !== 'row1' && p.excerpt && <p>{c(p.excerpt, p.excerptEn)}</p>}<span className="m">{byline(p)}{(p.demo || p.workshop?.demo) && <DemoBadge label={t('Minh họa','Demo')} />}{minutes(p.body) > 1 && t(`, ${minutes(p.body)} phút đọc`, `, ${minutes(p.body)} min read`)}</span></Link>;
 }
 export function Crumbs({ items, label = 'Breadcrumb' }: { items: [string, string?][]; label?: string }) {
   return <nav className="crumb" aria-label={label}>{items.map(([x, h], i) => h ? <Link key={i} href={h}>{x}</Link> : <span key={i} aria-current="page">{x}</span>)}</nav>;

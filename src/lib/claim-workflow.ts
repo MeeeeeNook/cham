@@ -1,6 +1,6 @@
 import 'server-only';
 import { and, eq, notExists } from 'drizzle-orm';
-import { batches, claimRequests, db, images, members, passports, products, recognitions, workshops, type Tx } from '@/db';
+import { batches, claimRequests, db, images, members, passports, products, recognitions, reports, workshops, type Tx } from '@/db';
 import { L } from './fmt';
 import { notify } from './notify';
 import { addEvent, settle } from './passport';
@@ -27,7 +27,7 @@ export async function submitClaimRequest(input:{userId:string;code:string;imageI
     if((await tx.select({id:claimRequests.id}).from(claimRequests).where(and(eq(claimRequests.passportId,p.id),eq(claimRequests.userId,input.userId),eq(claimRequests.status,'open')))).length)throw new Oops(L('Bạn đã gửi yêu cầu cho món này. Xưởng đang xem.', 'You already sent a request for this piece. The workshop is looking at it.'));
     // Explicit private claim upload only; never repurpose a generic image,
     // unrelated private image, or recognition-retention image as evidence.
-    const [photo]=await tx.select({id:images.id}).from(images).where(and(eq(images.id,input.imageId),eq(images.ownerId,input.userId),eq(images.secret,true),eq(images.claimEvidence,true),notExists(tx.select({id:recognitions.id}).from(recognitions).where(eq(recognitions.imageId,input.imageId))),notExists(tx.select({id:claimRequests.id}).from(claimRequests).where(eq(claimRequests.imageId,input.imageId))))).for('update');
+    const [photo]=await tx.select({id:images.id}).from(images).where(and(eq(images.id,input.imageId),eq(images.ownerId,input.userId),eq(images.secret,true),eq(images.claimEvidence,true),eq(images.reportEvidence,false),notExists(tx.select({id:reports.id}).from(reports).where(eq(reports.imageId,input.imageId))),notExists(tx.select({id:recognitions.id}).from(recognitions).where(eq(recognitions.imageId,input.imageId))),notExists(tx.select({id:claimRequests.id}).from(claimRequests).where(eq(claimRequests.imageId,input.imageId))))).for('update');
     if(!photo)throw new Oops(L('Ảnh bằng chứng không hợp lệ. Chọn và tải ảnh mới của bạn.', 'This evidence photo is not available. Select and upload a new photo of your own.'));
     const [claim]=await tx.insert(claimRequests).values({passportId:p.id,workshopId:w.id,userId:input.userId,imageId:photo.id,note:input.note}).returning({id:claimRequests.id});
     const staff=await tx.select({id:members.userId}).from(members).where(eq(members.workshopId,w.id));
@@ -44,7 +44,7 @@ export async function mayOpenClaimEvidence(imageId:string,ownerId:string|null,us
     .innerJoin(products,and(eq(products.id,passports.productId),eq(products.workshopId,passports.workshopId)))
     .innerJoin(batches,and(eq(batches.id,passports.batchId),eq(batches.workshopId,passports.workshopId),eq(batches.productId,passports.productId)))
     .innerJoin(members,and(eq(members.workshopId,claimRequests.workshopId),eq(members.userId,userId)))
-    .where(and(eq(claimRequests.imageId,imageId),eq(claimRequests.userId,ownerId),notExists(db.select({id:recognitions.id}).from(recognitions).where(eq(recognitions.imageId,imageId))))).limit(1);
+    .where(and(eq(claimRequests.imageId,imageId),eq(claimRequests.userId,ownerId),notExists(db.select({id:reports.id}).from(reports).where(eq(reports.imageId,imageId))),notExists(db.select({id:recognitions.id}).from(recognitions).where(eq(recognitions.imageId,imageId))))).limit(1);
   return !!r;
 }
 
@@ -66,7 +66,7 @@ export async function decideClaimRequest(input:{requestId:string;workshopId:stri
     if(input.yes){
       if(p.status!=='active')throw new Oops(L('Hộ chiếu đã bị thu hồi. Không thể xác nhận đứng tên.', 'This passport was recalled and cannot be registered.'));
       if(p.ownerId)throw new Oops(L('Món đồ này vừa có chủ khác.', 'Someone else just registered this piece.'));
-      const [photo]=r.imageId?await tx.select({id:images.id}).from(images).where(and(eq(images.id,r.imageId),eq(images.ownerId,r.userId),eq(images.secret,true),notExists(tx.select({id:recognitions.id}).from(recognitions).where(eq(recognitions.imageId,r.imageId))))).for('share'):[];
+      const [photo]=r.imageId?await tx.select({id:images.id}).from(images).where(and(eq(images.id,r.imageId),eq(images.ownerId,r.userId),eq(images.secret,true),eq(images.reportEvidence,false),notExists(tx.select({id:reports.id}).from(reports).where(eq(reports.imageId,r.imageId))),notExists(tx.select({id:recognitions.id}).from(recognitions).where(eq(recognitions.imageId,r.imageId))))).for('share'):[];
       if(!photo)throw new Oops(L('Ảnh bằng chứng không còn hợp lệ. Từ chối yêu cầu để khách gửi ảnh mới.', 'The evidence photo is no longer valid. Decline this request so the customer can submit a new photo.'));
     }
     await tx.update(claimRequests).set({status:input.yes?'approved':'rejected',answer:input.note,decidedAt:new Date()}).where(eq(claimRequests.id,r.id));

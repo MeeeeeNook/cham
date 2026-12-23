@@ -194,7 +194,7 @@ export const photoError = (e: unknown, t: (a: string, b: string) => string) => {
   if (m === 'broken') return t('Tệp này không phải ảnh, hoặc ảnh bị hỏng. Chọn ảnh JPG hay PNG khác.', 'This file is not a photo, or it is damaged. Pick another JPG or PNG.');
   return e instanceof Error && e.name === 'Error' && m.length > 12 ? m : t('Chưa tải được ảnh. Kiểm tra mạng rồi thử lại.', 'The photo did not upload. Check your connection and try again.');
 };
-export function Images({ name, initial = [], max = 6, label, hint, keep, wide, purpose }: { name: string; initial?: string[]; max?: number; label: string; hint?: string; keep?: boolean; wide?: boolean; purpose?: 'claim-evidence' }) {
+export function Images({ name, initial = [], max = 6, label, hint, keep, wide, purpose }: { name: string; initial?: string[]; max?: number; label: string; hint?: string; keep?: boolean; wide?: boolean; purpose?: 'claim-evidence' | 'report-evidence' }) {
   const { t } = useF();
   const parentQueue = useUploadQueue(), [localQueue] = useState(createUploadQueue), queue = parentQueue ?? localQueue;
   const [ids, setIds] = useState(initial), [busy, setBusy] = useState(0);

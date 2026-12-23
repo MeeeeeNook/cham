@@ -65,6 +65,7 @@ export const images = pgTable('images', {
   id: id(),
   ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
   secret: boolean('secret').notNull().default(false), // ảnh hóa đơn, ảnh báo cáo: chỉ người liên quan mở được
+  reportEvidence: boolean('report_evidence').notNull().default(false), // ảnh báo cáo riêng tư ngay khi tải
   claimEvidence: boolean('claim_evidence').notNull().default(false), // ảnh bằng chứng riêng tư ngay khi tải, dùng cho yêu cầu nhận
   mime: text('mime').notNull(),
   bytes: bytea('bytes'), // trống khi ảnh nằm ở kho ngoài (R2)
@@ -261,6 +262,9 @@ export const scans = pgTable('scans', {
   passportId: uuid('passport_id').notNull().references(() => passports.id, { onDelete: 'cascade' }),
   workshopId: uuid('workshop_id').notNull().references(() => workshops.id, { onDelete: 'cascade' }),
   via: text('via').$type<'qr' | 'nfc'>().notNull(),
+  // Nullable on old rows: do not infer historic physical vs simulated NFC.
+  provenance: text('provenance').$type<'qr_link'|'nfc_registered'|'nfc_simulated'>(),
+  testActivity: boolean('test_activity'),
   visitor: text('visitor').notNull(),
   city: text('city'),
   country: text('country'),
@@ -323,12 +327,21 @@ export const posts = pgTable('posts', {
   status: text('status').$type<'draft' | 'pending' | 'published' | 'rejected' | 'hidden'>().notNull().default('draft'),
   reviewNote: text('review_note'),
   featured: boolean('featured').notNull().default(false),
-  views: integer('views').notNull().default(0),
+  views: integer('views').notNull().default(0), // historical request tally; preserved
+  qualifiedEngagedViews: integer('qualified_engaged_views').notNull().default(0),
+  engagementSince: at('engagement_since').notNull().defaultNow(),
   demo: boolean('demo').notNull().default(false),
   publishedAt: at('published_at'),
   createdAt: created(),
   updatedAt: at('updated_at').notNull().defaultNow(),
 }, (t) => [index('posts_status').on(t.status, t.kind, t.publishedAt), index('posts_author').on(t.authorId), index('posts_workshop').on(t.workshopId)]);
+
+// Short-lived, article-scoped random-token digests only. Not visitor profiles.
+export const articleReadWindows = pgTable('article_read_windows', {
+  postId: uuid('post_id').notNull().references(() => posts.id, { onDelete: 'cascade' }),
+  digest: text('digest').notNull(),
+  expiresAt: at('expires_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.postId, t.digest] }), index('article_read_windows_expiry').on(t.expiresAt)]);
 
 export const comments = pgTable('comments', {
   id: id(),

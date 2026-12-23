@@ -74,7 +74,7 @@ export async function seedDemo() {
       const born = day0 - (44 - Math.floor(n / 2)) * 864e5; // cấp hộ chiếu trước khi có lượt quét
       const b = await issueBatch({ workshopId: w.id, productId: pr.id, quantity: 12, madeOn: new Date(born - 3 * 864e5).toISOString().slice(0, 10), note: 'Lô đầu', userId: owner.id, at: new Date(born) });
       const pp = await db.select().from(passports).where(eq(passports.batchId, b.id)).orderBy(passports.serial);
-      await db.insert(scans).values(Array.from({ length: 30 + rnd(40) }, () => rnd(12)).map((k) => ({ passportId: pp[k].id, workshopId: w.id, via: rnd(4) ? 'qr' as const : 'nfc' as const, visitor: crowd[rnd(crowd.length)], city: cities[(k + si) % cities.length], country: 'VN', createdAt: new Date(day0 - Math.floor(Math.pow(Math.random(), 1.4) * 30 * 864e5)) })));
+      await db.insert(scans).values(Array.from({ length: 30 + rnd(40) }, () => rnd(12)).map((k) => ({ passportId: pp[k].id, workshopId: w.id, via: rnd(4) ? 'qr' as const : 'nfc' as const, testActivity: true, visitor: crowd[rnd(crowd.length)], city: cities[(k + si) % cities.length], country: 'VN', createdAt: new Date(day0 - Math.floor(Math.pow(Math.random(), 1.4) * 30 * 864e5)) })));
       // Chiếc số 1 và 2 đã có chủ, để thấy hành trình đổi chủ.
       await db.transaction(async (tx) => { await tx.update(passports).set({ ownerId: buyer.id, claimedAt: new Date(day0 - 20 * 864e5) }).where(eq(passports.id, pp[1].id)); await addEvent(tx, pp[1], 'claimed', '', buyer.id, new Date(day0 - 20 * 864e5)); });
       if (first) {

@@ -2,6 +2,9 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { createUploadQueue, uploadsBlocked, type UploadTask } from '@/lib/upload-queue';
+import { bindUploads, FormUploads, useUploadQueue, useUploadState } from './upload-state';
 import type { Result } from '@/lib/act';
 import { Icon } from './icon';
 import { useF } from './lang';
@@ -41,10 +44,11 @@ export function Form({ action, children, className = 'stack', reset, onDone, hid
   const { t } = useF();
   const [res, setRes] = useState<Result>({});
   const [busy, start] = useTransition();
+  const [uploads] = useState(createUploadQueue), upload = useUploadState(uploads);
   const box = useRef<HTMLDivElement>(null);
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || uploadsBlocked(uploads.snapshot())) return;
     const form = e.currentTarget;
     const fd = new FormData(form, (e.nativeEvent as SubmitEvent).submitter);
     setRes({});
@@ -62,19 +66,20 @@ export function Form({ action, children, className = 'stack', reset, onDone, hid
     });
   }
   return (
-    <Busy.Provider value={busy}>
-      <form method="post" onSubmit={submit} className={className} noValidate>
+    <Busy.Provider value={busy}><FormUploads.Provider value={uploads}>
+      <form ref={form => { if (form) bindUploads(form, uploads); }} method="post" onSubmit={submit} className={className} noValidate>
         {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         {keep && <Keep k={keep} />}{children}
+        {upload.pending > 0 ? <p className="msg info" role="status">{t('Đang tải ảnh. Chờ ảnh tải xong rồi gửi biểu mẫu.', 'Uploading photos. Wait for them to finish before submitting.')}</p> : upload.failed > 0 ? <p className="msg warn" role="status">{t('Có ảnh chưa tải được. Thử lại hoặc chọn bỏ ảnh lỗi trước khi gửi.', 'Some photos did not upload. Retry or explicitly discard the failed photos before submitting.')}</p> : null}
         <div ref={box} aria-live="polite" style={{ display: res.error || res.ok ? 'block' : 'none' }}>{res.error ? <p className="msg err">{res.error}</p> : res.ok ? <p className="msg ok">{res.ok}</p> : null}</div>
       </form>
-    </Busy.Provider>
+    </FormUploads.Provider></Busy.Provider>
   );
 }
 export function Submit({ children, className = 'btn full', busy: text, name, value }: { children: ReactNode; className?: string; busy?: string; name?: string; value?: string }) {
   const { t } = useF();
-  const busy = useContext(Busy);
-  return <button className={className} disabled={busy} name={name} value={value}>{busy ? text ?? t('Đang gửi…', 'Sending…') : children}</button>;
+  const busy = useContext(Busy), upload = useUploadState();
+  return <button className={className} disabled={busy || uploadsBlocked(upload)} name={name} value={value}>{busy ? text ?? t('Đang gửi…', 'Sending…') : upload.pending ? t('Đang tải ảnh…', 'Uploading photos…') : upload.failed ? t('Xử lý ảnh lỗi trước', 'Resolve failed photos first') : children}</button>;
 }
 /** Nút làm một việc. `sure` là câu hỏi lại trước khi làm, `why` thì có thêm ô ghi lý do. */
 export function ActButton({ action, hidden, children, className = 'btn full', label, sure, why }: { action: Action; hidden: Record<string, string>; children: ReactNode; className?: string; label?: string; sure?: string; why?: string }) {
@@ -189,33 +194,56 @@ export const photoError = (e: unknown, t: (a: string, b: string) => string) => {
   if (m === 'broken') return t('Tệp này không phải ảnh, hoặc ảnh bị hỏng. Chọn ảnh JPG hay PNG khác.', 'This file is not a photo, or it is damaged. Pick another JPG or PNG.');
   return e instanceof Error && e.name === 'Error' && m.length > 12 ? m : t('Chưa tải được ảnh. Kiểm tra mạng rồi thử lại.', 'The photo did not upload. Check your connection and try again.');
 };
-export function Images({ name, initial = [], max = 6, label, hint, keep, wide }: { name: string; initial?: string[]; max?: number; label: string; hint?: string; keep?: boolean; wide?: boolean }) {
+export function Images({ name, initial = [], max = 6, label, hint, keep, wide, purpose }: { name: string; initial?: string[]; max?: number; label: string; hint?: string; keep?: boolean; wide?: boolean; purpose?: 'claim-evidence' }) {
   const { t } = useF();
-  const [ids, setIds] = useState(initial);
-  const [busy, setBusy] = useState(0);
-  const [err, setErr] = useState('');
+  const parentQueue = useUploadQueue(), [localQueue] = useState(createUploadQueue), queue = parentQueue ?? localQueue;
+  const [ids, setIds] = useState(initial), [busy, setBusy] = useState(0);
+  const [failed, setFailed] = useState<{ file: File; task: UploadTask; error: string }[]>([]);
+  const running = useRef(false), mounted = useRef(true), tasks = useRef(new Set<UploadTask>());
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; for (const task of tasks.current) task.discard(); tasks.current.clear(); }; }, []);
+  async function send(file: File, task: UploadTask) {
+    try {
+      const r = await fetch('/api/anh', { method: 'POST', body: await shrink(file), headers: { 'Content-Type': 'image/jpeg', ...(purpose ? { 'X-CHAM-Image-Purpose': purpose } : {}) } });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error);
+      if (typeof j.id !== 'string' || !j.id) throw new Error('upload');
+      // A submit reads DOM FormData, not React state. Commit the hidden ID
+      // before releasing the synchronous form guard.
+      if (mounted.current) flushSync(() => {
+        setIds(v => [...v, j.id]); setFailed(v => v.filter(x => x.task !== task));
+      });
+      task.succeed(); tasks.current.delete(task);
+    } catch (e) {
+      if (mounted.current) flushSync(() => setFailed(v => [...v.filter(x => x.task !== task), { file, task, error: photoError(e, t) }]));
+      task.fail();
+    } finally { if (mounted.current) setBusy(n => Math.max(0, n - 1)); }
+  }
   async function add(files: FileList | null) {
-    if (!files) return;
-    setErr('');
-    const pick = [...files].slice(0, max - ids.length);
-    setBusy(pick.length);
-    for (const f of pick) {
-      try {
-        const r = await fetch('/api/anh', { method: 'POST', body: await shrink(f), headers: { 'Content-Type': 'image/jpeg' } });
-        const j = await r.json();
-        if (!r.ok) throw new Error(j.error);
-        setIds((v) => [...v, j.id]);
-      } catch (e) { setErr(photoError(e, t)); }
-      setBusy((n) => n - 1);
-    }
+    if (!files || running.current || failed.length) return;
+    const pick = [...files].slice(0, Math.max(0, max - ids.length)); if (!pick.length) return;
+    running.current = true;
+    const batch = pick.map(file => { const task = queue.begin(); tasks.current.add(task); return { file, task }; });
+    setBusy(batch.length);
+    try { for (const x of batch) { if (!mounted.current) break; await send(x.file, x.task); } }
+    finally { running.current = false; }
+  }
+  async function retry(x: typeof failed[number]) {
+    if (running.current || !x.task.retry()) return;
+    running.current = true; setBusy(1);
+    try { await send(x.file, x.task); } finally { running.current = false; }
+  }
+  function discard(task: UploadTask) {
+    if (running.current) return;
+    flushSync(() => setFailed(v => v.filter(x => x.task !== task)));
+    task.discard(); tasks.current.delete(task);
   }
   return (
     <div className={keep ? 'shot' : 'field'}>{keep ? !ids.length && <input type="hidden" name={name} value="" /> : <span>{label}</span>}
       <div className={wide ? 'pics wide' : 'pics'}>
-        {ids.map((id) => <div key={id}><img src={`/anh/${id}`} alt="" /><input type="hidden" name={name} value={id} /><button type="button" className="x" aria-label={t('Bỏ ảnh này', 'Remove this photo')} onClick={() => setIds(ids.filter((x) => x !== id))}>×</button></div>)}
-        {ids.length < max && <label className={`add ${busy ? 'busy' : ''}`}><Icon n="camera" />{busy ? t('Đang tải…', 'Uploading…') : keep ? label : t('Thêm ảnh', 'Add photo')}<input type="file" accept="image/*" multiple={max > 1} className="sr" disabled={busy > 0} onChange={(e) => { add(e.target.files); e.target.value = ''; }} /></label>}
+        {ids.map((id) => <div key={id}><img src={`/anh/${id}`} alt="" /><input type="hidden" name={name} value={id} /><button type="button" className="x" aria-label={t('Bỏ ảnh này', 'Remove this photo')} onClick={() => setIds(v => v.filter(x => x !== id))}>×</button></div>)}
+        {ids.length < max && <label className={`add ${busy ? 'busy' : ''}`}><Icon n="camera" />{busy ? t(`Đang tải ${busy} ảnh…`, `Uploading ${busy} photo(s)…`) : keep ? label : t('Thêm ảnh', 'Add photo')}<input type="file" accept="image/*" multiple={max > 1} className="sr" disabled={busy > 0 || failed.length > 0} onChange={(e) => { void add(e.target.files); e.target.value = ''; }} /></label>}
       </div>
-      {err && <p className="msg err">{err}</p>}{hint && <small>{hint}</small>}</div>
+      {failed.map((x, n) => <div key={n} className="msg err stack" role="status"><p>{x.error}</p><div className="acts"><button type="button" className="btn sm alt" disabled={busy > 0} onClick={() => void retry(x)}>{t('Thử lại ảnh này', 'Retry this photo')}</button><button type="button" className="btn sm" disabled={busy > 0} onClick={() => discard(x.task)}>{t('Bỏ ảnh lỗi', 'Discard failed photo')}</button></div></div>)}
+      {hint && <small>{hint}</small>}</div>
   );
 }
 

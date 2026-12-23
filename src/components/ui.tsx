@@ -23,9 +23,9 @@ export const productHref = (p: { id: string; slug?: string | null }) => `/san-ph
 export const hasDemoLabel = (text: string) => /\((?:minh họa|demo)(?:\s*\/\s*(?:minh họa|demo))*\)\s*$/iu.test(text);
 const DemoBadge = ({ label }: { label: string }) => <span className="demo-badge">{label}</span>;
 export type CardProduct = { materials?: string; materialsEn?: string; id: string; slug?: string | null; name: string; nameEn: string; craft: string; images: { imageId: string }[]; workshop: { name: string; province?: string; demo: boolean } };
-export async function ProductCard({ p, eager, own }: { p: CardProduct; eager?: boolean; own?: boolean }) {
+export async function ProductCard({ p, eager, own, tagLabel }: { p: CardProduct; eager?: boolean; own?: boolean; tagLabel?: string }) {
   const { c, t } = await getF(), name = c(p.name, p.nameEn), sub = (own && c(p.materials ?? '', p.materialsEn ?? '')) || p.workshop.name;
-  return <Link className="pc" href={productHref(p)}><span className="im"><Photo id={p.images[0]?.imageId} craft={p.craft} alt="" eager={eager} /></span><h3>{name}</h3><span className="m">{sub}{p.workshop.demo && !hasDemoLabel(name) && !hasDemoLabel(sub) && <DemoBadge label={t('Minh họa','Demo')} />}</span></Link>;
+  return <Link className="pc" href={productHref(p)}><span className="im"><Photo id={p.images[0]?.imageId} craft={p.craft} alt="" eager={eager} /></span><h3>{name}</h3><span className="m">{sub}{p.workshop.demo && !hasDemoLabel(name) && !hasDemoLabel(sub) && <DemoBadge label={t('Minh họa','Demo')} />}</span>{tagLabel && <span className="m" data-nfc-record>{tagLabel}</span>}</Link>;
 }
 export type CardShop = { slug: string; name: string; craft: string; province: string; coverId: string | null; tagline: string; taglineEn: string; demo: boolean; village?: { name: string } | null; products?: unknown[] };
 export async function ShopCard({ w, n }: { w: CardShop; n?: number }) {

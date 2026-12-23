@@ -1,0 +1,1 @@
+ALTER TABLE "cham"."images" ADD COLUMN "claim_evidence" boolean DEFAULT false NOT NULL;

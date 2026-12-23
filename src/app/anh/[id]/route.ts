@@ -1,5 +1,6 @@
-import { and, eq, or } from 'drizzle-orm';
-import { claimRequests, db, images, members } from '@/db';
+import { eq } from 'drizzle-orm';
+import { db, images } from '@/db';
+import { mayOpenClaimEvidence } from '@/lib/claim-workflow';
 import { getUser } from '@/lib/auth';
 import { mediaGet } from '@/lib/media';
 import { isId } from '@/lib/util';
@@ -9,8 +10,7 @@ async function mayOpen(id: string, ownerId: string | null) {
   const u = await getUser();
   if (!u || u.guest) return false;
   if (u.id === ownerId || u.role === 'admin') return true;
-  const [r] = await db.select({ id: claimRequests.id }).from(claimRequests).innerJoin(members, and(eq(members.workshopId, claimRequests.workshopId), eq(members.userId, u.id))).where(or(eq(claimRequests.imageId, id))).limit(1);
-  return !!r;
+  return mayOpenClaimEvidence(id,ownerId,u.id);
 }
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

@@ -1,4 +1,6 @@
+import { draftKeyFor } from '@/lib/draft-key';
 import { getF } from '@/lib/lang';
+import { getUser } from '@/lib/auth';
 import { saveProduct } from '@/actions/workshop';
 import type { products } from '@/db';
 import { WriteHelp } from './ai';
@@ -8,8 +10,9 @@ import { FormPreview } from './form-preview';
 type P = typeof products.$inferSelect & { images: { imageId: string }[] };
 /** Biểu mẫu sản phẩm. Mỗi ô nội dung có hai cột Việt, Anh; gửi duyệt cần đủ cả hai. */
 export async function ProductForm({ w, craft, artisans, p }: { w: string; craft: string; artisans: { id: string; name: string }[]; p?: P }) {
-  const { T, crafts } = await getF();
-  return <div className="editor"><div className="pform stack"><Form action={saveProduct} hidden={{ w, ...(p ? { id: p.id } : {}) }} className="stack l" keep={`mon-${p?.id ?? w}`}>
+  const [{ T, crafts }, user] = await Promise.all([getF(), getUser()]);
+  const draftKey = draftKeyFor(user, `mon-${p?.id ?? w}`);
+  return <div className="editor"><div className="pform stack"><Form action={saveProduct} hidden={{ w, ...(p ? { id: p.id } : {}) }} className="stack l" key={draftKey ?? 'preview'} keep={draftKey}>
     <section className="ss"><h2>{T("1. Ảnh và thông tin chính")}</h2><Images name="images" max={8} label={T("Ảnh sản phẩm")} initial={p?.images.map((i) => i.imageId)} hint={T("Ảnh đầu tiên là ảnh bìa. Nên có một ảnh toàn món, một ảnh cận cảnh, một ảnh lúc đang dùng.")} />
       <Duo name="name" label={T("Tên sản phẩm")} vi={p?.name} en={p?.nameEn} max={120} ph="Bình gốm men lam vẽ sen" phEn="Blue-and-white vase with lotus" /><Duo name="summary" label={T("Mô tả ngắn")} vi={p?.summary} en={p?.summaryEn} area rows={2} max={300} hint={T("Một hai câu, hiện ngay dưới tên. Nói món này là gì và có gì đáng chú ý.")} voice />
       <div className="duo"><Select label={T("Nghề")} name="craft" options={crafts} defaultValue={p?.craft ?? craft} />{artisans.length > 0 ? <Select label={T("Người làm")} name="artisan" options={Object.fromEntries(artisans.map((a) => [a.id, a.name]))} empty={T("Không ghi tên riêng")} defaultValue={p?.artisanId ?? ''} /> : <p className="small muted" style={{ alignSelf: 'end' }}>{T("Thêm người làm ở mục Nghệ nhân, tên họ sẽ hiện trên hộ chiếu.")}</p>}</div></section>

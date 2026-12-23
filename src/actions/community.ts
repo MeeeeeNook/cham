@@ -1,7 +1,8 @@
 'use server';
+import { publicSimulatorTag } from '@/lib/catalog-nfc';
 import { and, count, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
-import { claimRequests, comments, db, follows, images, inquiries, nfcTags, passports, posts, products, reactions, villages, workshops } from '@/db';
+import { claimRequests, comments, db, follows, images, inquiries, passports, posts, products, reactions, villages, workshops } from '@/db';
 import { act } from '@/lib/act';
 import { actAdmin, actUser, actWorkshop, clientIp, getUser } from '@/lib/auth';
 import { L } from '@/lib/fmt';
@@ -10,9 +11,10 @@ import { guard } from '@/lib/limit';
 import { simulateTap } from '@/lib/nfc';
 import { log } from '@/lib/audit';
 import { admins, notify, staffOf } from '@/lib/notify';
-import { addEvent, cleanCode, settle } from '@/lib/passport';
+import { cleanCode } from '@/lib/passport';
 import { isKind } from '@/lib/posts';
 import { sendInquiry } from '@/lib/inquiry';
+import { decideClaimRequest, submitClaimRequest } from '@/lib/claim-workflow';
 import { guestMailEnabled, notifyGuestReply } from '@/lib/guest-mail';
 import { nfcMaster } from '@/lib/tap';
 import { code, int, mustId, Oops, slugify, str, uid } from '@/lib/util';
@@ -167,39 +169,22 @@ export const closeInquiry = act(async (fd) => {
 export const askClaim = act(async (fd) => {
   const u = await actUser(), c = cleanCode(str(fd, 'code', 'mã hộ chiếu', { required: true }));
   await guard(`xin:${u.id}`, 6, 86400);
-  const [p] = await db.select({ id: passports.id, w: passports.workshopId, owner: passports.ownerId, status: passports.status, slug: workshops.slug, s: passports.snapshot, serial: passports.serial }).from(passports).innerJoin(workshops, eq(workshops.id, passports.workshopId)).where(eq(passports.code, c));
-  if (!p || p.status !== 'active') throw new Oops(L('Hộ chiếu này không nhận yêu cầu.', 'This passport cannot take requests.'));
-  if (p.owner) throw new Oops(L('Món đồ này đã có chủ. Người chủ mới chuyển được cho bạn.', 'This piece already has an owner. Only they can pass it to you.'));
-  if ((await db.select({ id: claimRequests.id }).from(claimRequests).where(and(eq(claimRequests.passportId, p.id), eq(claimRequests.userId, u.id), eq(claimRequests.status, 'open')))).length) throw new Oops(L('Bạn đã gửi yêu cầu cho món này. Xưởng đang xem.', 'You already sent a request for this piece. The workshop is looking at it.'));
   const imageId = uid(fd, 'image');
-  if (imageId) await db.update(images).set({ secret: true }).where(and(eq(images.id, imageId), eq(images.ownerId, u.id)));
-  if (!imageId) throw new Oops(L('Thêm một ảnh món đồ hoặc hóa đơn để xưởng đối chiếu.', 'Add a photo of the piece or the receipt so the workshop can check.'));
-  await db.insert(claimRequests).values({ passportId: p.id, workshopId: p.w, userId: u.id, imageId, note: str(fd, 'note', 'lời nhắn', { required: true, min: 10, max: 600 }) });
-  await notify(await staffOf(p.w), { title: L('Có người xin cấp lại mã sở hữu', 'Someone lost a claim code'), body: `${p.s.product.name}, số ${p.serial}`, href: `/xuong/${p.slug}/khach-hoi?muc=ma` });
+  if (!imageId || fd.getAll('image').length !== 1) throw new Oops(L('Thêm một ảnh món đồ hoặc hóa đơn để xưởng đối chiếu.', 'Add a photo of the piece or the receipt so the workshop can check.'));
+  await submitClaimRequest({userId:u.id,code:c,imageId,note:str(fd,'note','lời nhắn',{required:true,min:10,max:600})});
   return { ok: L('Đã gửi cho xưởng. Khi xưởng đồng ý, món đồ tự vào tủ đồ của bạn.', 'Sent to the workshop. Once they agree, the piece joins your collection.') };
 });
 export const decideClaim = act(async (fd) => {
   const { workshop: w, user } = await actWorkshop(fd), id = mustId(fd), yes = fd.get('go') === 'yes';
   const note = str(fd, 'answer', 'lý do', { max: 300, required: !yes });
-  await db.transaction(async (tx) => {
-    const [r] = await tx.update(claimRequests).set({ status: yes ? 'approved' : 'rejected', answer: note, decidedAt: new Date() }).where(and(eq(claimRequests.id, id), eq(claimRequests.workshopId, w.id), eq(claimRequests.status, 'open'))).returning();
-    if (!r) throw new Oops(L('Yêu cầu này đã được xử lý.', 'This request was already handled.'));
-    const [p] = await tx.select().from(passports).where(eq(passports.id, r.passportId)).for('update');
-    if (yes) {
-      if (p.ownerId) throw new Oops(L('Món đồ này vừa có chủ khác.', 'Someone else just registered this piece.'));
-      await tx.update(passports).set({ ownerId: r.userId, claimedAt: new Date() }).where(eq(passports.id, p.id));
-      await addEvent(tx, p, 'claimed', 'Xưởng xác nhận, không dùng mã', user.id);
-      await settle(tx, p.id, r.userId, p.code);
-    }
-    await notify([r.userId], { title: yes ? L(`${p.snapshot.product.name} đã đứng tên bạn`, `${p.snapshot.product.nameEn || p.snapshot.product.name} is now in your name`) : L('Xưởng chưa xác nhận được', 'The workshop could not confirm'), body: note, href: `/p/${p.code}` }, tx);
-  });
-  return { ok: yes ? L('Đã xác nhận chủ sở hữu.', 'Owner confirmed.') : L('Đã từ chối và báo cho họ.', 'Declined, and they have been told.') };
+  await decideClaimRequest({requestId:id,workshopId:w.id,actorId:user.id,yes,note});
+  return { ok: yes ? L('Đã xác nhận tài khoản đứng tên trên CHẠM.', 'CHẠM registration confirmed.') : L('Đã từ chối và báo cho họ.', 'Declined, and they have been told.') };
 });
 
 /** Chạm thử: tạo một lần chạm giống hệt chip thật, để ai cũng thấy tem NFC chạy ra sao. */
 export const tryTap = act(async () => {
   await guard(`tap:${await clientIp()}`, 40, 3600);
-  const [t] = await db.select({ uid: nfcTags.uid, counter: nfcTags.counter }).from(nfcTags).innerJoin(workshops, eq(workshops.id, nfcTags.workshopId)).where(and(eq(nfcTags.virtual, true), eq(workshops.demo, true), eq(nfcTags.disabled, false), sql`${nfcTags.passportId} is not null`)).orderBy(nfcTags.createdAt).limit(1);
+  const t = await publicSimulatorTag();
   if (!t) throw new Oops(L('Chưa có tem để chạm thử.', 'There is no tag to try right now.'));
   const { e, m } = simulateTap(await nfcMaster(), t.uid, Math.max(t.counter + 1, Math.floor((Date.now() - Date.UTC(2026, 11, 1)) / 1000)));
   return { data: { path: `/t?e=${e}&m=${m}` } };

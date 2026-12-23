@@ -184,3 +184,6 @@
 }
 /* A font swap must not push the article down by wrapping its final breadcrumb. */
 @media(max-width:480px){.article-page>.crumb>span[aria-current="page"]{flex-basis:100%}}
+
+/* Keep visible keyboard focus on the recognition file picker. */
+.recognition-picker:has(input:focus-visible){outline:3px solid var(--cham);outline-offset:4px}

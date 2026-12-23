@@ -65,6 +65,7 @@ export const images = pgTable('images', {
   id: id(),
   ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
   secret: boolean('secret').notNull().default(false), // ảnh hóa đơn, ảnh báo cáo: chỉ người liên quan mở được
+  claimEvidence: boolean('claim_evidence').notNull().default(false), // ảnh bằng chứng riêng tư ngay khi tải, dùng cho yêu cầu nhận
   mime: text('mime').notNull(),
   bytes: bytea('bytes'), // trống khi ảnh nằm ở kho ngoài (R2)
   size: integer('size').notNull(),

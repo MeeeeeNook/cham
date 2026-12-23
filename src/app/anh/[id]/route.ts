@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { db, images } from '@/db';
 import { mayOpenClaimEvidence } from '@/lib/claim-workflow';
 import { getUser } from '@/lib/auth';
+import { isRealAdmin } from '@/lib/admin-role';
 import { mediaGet } from '@/lib/media';
 import { isId } from '@/lib/util';
 
@@ -9,7 +10,7 @@ import { isId } from '@/lib/util';
 async function mayOpen(id: string, ownerId: string | null) {
   const u = await getUser();
   if (!u || u.guest) return false;
-  if (u.id === ownerId || u.role === 'admin') return true;
+  if (u.id === ownerId || isRealAdmin(u)) return true;
   return mayOpenClaimEvidence(id,ownerId,u.id);
 }
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {

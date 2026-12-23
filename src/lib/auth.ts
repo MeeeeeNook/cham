@@ -5,6 +5,7 @@ import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { db, members, sessions, users, workshops } from '@/db';
 import { L } from '@/lib/fmt';
+import { isRealAdmin } from './admin-role';
 import { Oops, sha, token } from './util';
 
 const COOKIE = 'cham_s';
@@ -53,12 +54,12 @@ export async function actUser() {
 }
 export async function pageAdmin() {
   const u = await pageUser('/quan-tri');
-  if (u.role !== 'admin') notFound();
+  if (!isRealAdmin(u)) notFound();
   return u;
 }
 export async function actAdmin() {
   const u = await actUser();
-  if (u.role !== 'admin') throw new Oops('Chỉ quản trị viên làm được việc này.');
+  if (!isRealAdmin(u)) throw new Oops('Chỉ quản trị viên thật đang hoạt động làm được việc này.');
   return u;
 }
 
@@ -70,13 +71,13 @@ const access = cache(async (slug: string, userId: string) => {
 export async function pageWorkshop(slug: string) {
   const user = await pageUser(`/xuong/${slug}`);
   const a = await access(slug, user.id);
-  if (!a) notFound();
+  if (!a || (user.guest && !a.workshop.demo)) notFound();
   return { user, workshop: a.workshop, isOwner: a.role === 'owner' };
 }
 export async function actWorkshop(fd: FormData | string, need: { owner?: boolean; approved?: boolean } = {}) {
   const user = await actUser();
   const a = await access(typeof fd === 'string' ? fd : String(fd.get('w') ?? ''), user.id);
-  if (!a) throw new Oops('Bạn không có quyền ở xưởng này.');
+  if (!a || (user.guest && !a.workshop.demo)) throw new Oops('Bạn không có quyền ở xưởng này.');
   if (need.owner && a.role !== 'owner') throw new Oops('Chỉ chủ xưởng làm được việc này.');
   if (a.workshop.status === 'suspended') throw new Oops('Xưởng đang bị tạm khóa. Liên hệ CHẠM để được hỗ trợ.');
   if (need.approved && a.workshop.status !== 'approved') throw new Oops('Xưởng cần được CHẠM duyệt trước.');

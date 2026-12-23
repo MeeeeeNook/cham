@@ -1,4 +1,5 @@
 import 'server-only';
+import { realAdminWhere } from './admin-role-db';
 import { and, eq } from 'drizzle-orm';
 import { db, inquiries, members, products, users, workshops } from '@/db';
 import type { User } from './auth';
@@ -44,7 +45,7 @@ export async function sendInquiry(fd: FormData, u: Sender) {
     }
     const [inserted] = await tx.insert(inquiries).values({ workshopId, productId, userId: u?.id, kind, name, contact: contact || u?.phone || u?.email || '', message, visitOn, people }).returning({ id: inquiries.id });
     const staff = await tx.select({ id: members.userId }).from(members).where(eq(members.workshopId, workshopId));
-    const managers = w.demo ? await tx.select({ id: users.id }).from(users).where(eq(users.role, 'admin')) : [];
+    const managers = w.demo ? await tx.select({ id: users.id }).from(users).where(realAdminWhere()) : [];
     await notify([...staff, ...managers].map(r => r.id), { title: { question: L('Có câu hỏi mới', 'New question'), visit: L('Có người xin đến thăm xưởng', 'New visit request'), wholesale: L('Có người hỏi mua số lượng lớn', 'New wholesale request') }[kind], body: message.slice(0, 120), href: `/xuong/${w.slug}/khach-hoi` }, tx);
     return email ? prepareGuestMail(tx, inserted.id, email, lang) : null;
   });

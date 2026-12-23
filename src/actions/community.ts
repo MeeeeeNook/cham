@@ -1,4 +1,5 @@
 'use server';
+import { answerNewInquiry, closeNewInquiry } from '@/lib/inquiry-inbox';
 import { publicSimulatorTag } from '@/lib/catalog-nfc';
 import { and, count, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
@@ -6,6 +7,8 @@ import { claimRequests, comments, db, follows, images, inquiries, passports, pos
 import { act } from '@/lib/act';
 import { actAdmin, actUser, actWorkshop, clientIp, getUser } from '@/lib/auth';
 import { L } from '@/lib/fmt';
+import { isRealAdmin } from '@/lib/admin-role';
+import { moderatePost } from '@/lib/moderation-workflow';
 import { isCraft } from '@/lib/format';
 import { guard } from '@/lib/limit';
 import { simulateTap } from '@/lib/nfc';
@@ -33,7 +36,7 @@ export const savePost = act(async (fd) => {
   const w = slug ? (await actWorkshop(fd)).workshop : null;
   const [old] = id ? await db.select().from(posts).where(eq(posts.id, id)) : [];
   if (id && !old) throw new Oops(L('Không tìm thấy bài này.', 'We could not find this post.'));
-  const admin = u.role === 'admin' && fd.get('as') === 'cham';
+  const admin = isRealAdmin(u) && fd.get('as') === 'cham';
   if (old && !admin && !(w ? old.workshopId === w.id : old.authorId === u.id && !old.workshopId)) throw new Oops(L('Bạn không sửa được bài này.', 'You cannot edit this post.'));
   const kind = String(fd.get('kind') ?? ''), craft = String(fd.get('craft') ?? '');
   if (!isKind(kind)) throw new Oops(L('Chọn loại bài viết.', 'Choose a type of post.'));
@@ -66,29 +69,27 @@ export const savePost = act(async (fd) => {
 });
 export const deletePost = act(async (fd) => {
   const u = await actUser(), id = mustId(fd), slug = String(fd.get('w') ?? ''), w = slug ? (await actWorkshop(fd)).workshop : null;
-  const [p] = await db.delete(posts).where(and(eq(posts.id, id), u.role === 'admin' ? undefined : w ? eq(posts.workshopId, w.id) : eq(posts.authorId, u.id))).returning({ id: posts.id, title: posts.title, titleEn: posts.titleEn, authorId: posts.authorId, workshopId: posts.workshopId });
+  const [p] = await db.delete(posts).where(and(eq(posts.id, id), isRealAdmin(u) ? undefined : w ? eq(posts.workshopId, w.id) : eq(posts.authorId, u.id))).returning({ id: posts.id, title: posts.title, titleEn: posts.titleEn, authorId: posts.authorId, workshopId: posts.workshopId });
   if (!p) throw new Oops(L('Bạn không xóa được bài này.', 'You cannot delete this post.'));
-  const byAdmin = u.role === 'admin' && fd.get('as') === 'cham', whose = p.workshopId ? await staffOf(p.workshopId) : p.authorId && p.authorId !== u.id ? [p.authorId] : [];
+  const byAdmin = isRealAdmin(u) && fd.get('as') === 'cham', whose = p.workshopId ? await staffOf(p.workshopId) : p.authorId && p.authorId !== u.id ? [p.authorId] : [];
   if (byAdmin) { await notify(whose, { title: L(`Bài “${p.title}” đã bị CHẠM xóa`, `CHẠM removed your post “${p.titleEn || p.title}”`), body: str(fd, 'note', 'lý do', { max: 300 }) }); await log(u.id, 'Xóa bài', p.title); }
-  redirect(u.role === 'admin' && fd.get('as') === 'cham' ? '/quan-tri/noi-dung' : w ? `/xuong/${w.slug}/bai-viet` : '/viet');
+  redirect(isRealAdmin(u) && fd.get('as') === 'cham' ? '/quan-tri/noi-dung' : w ? `/xuong/${w.slug}/bai-viet` : '/viet');
 });
 export const reviewPost = act(async (fd) => {
   const me = await actAdmin();
   const id = mustId(fd), go = String(fd.get('go'));
-  const [p] = await db.select().from(posts).where(eq(posts.id, id));
-  if (!p) throw new Oops('Không tìm thấy bài này.');
-  if (go === 'feature') { await db.update(posts).set({ featured: !p.featured }).where(eq(posts.id, id)); return { ok: p.featured ? 'Đã bỏ ghim.' : 'Đã ghim lên đầu trang Khám phá.' }; }
-  if (go === 'hide' || go === 'show') { await db.update(posts).set({ status: go === 'hide' ? 'hidden' : 'published' }).where(eq(posts.id, id)); await notify(p.workshopId ? await staffOf(p.workshopId) : p.authorId ? [p.authorId] : [], { title: go === 'hide' ? L(`Bài “${p.title}” đã bị ẩn`, `Your post “${p.titleEn || p.title}” was hidden`) : L(`Bài “${p.title}” đã hiện lại`, `Your post “${p.titleEn || p.title}” is visible again`), body: str(fd, 'note', 'lý do', { max: 300 }), href: await mine(p) }); await log(me.id, go === 'hide' ? 'Ẩn bài' : 'Hiện lại bài', p.title, { href: `/quan-tri/noi-dung/${id}` }); return { ok: go === 'hide' ? 'Đã ẩn bài.' : 'Đã hiện lại.' }; }
+  if (!['publish','back','hide','show','feature'].includes(go)) throw new Oops('Thao tác không hợp lệ.');
+  const note = str(fd, 'note', go === 'back' ? 'điều cần sửa' : 'lý do', { required: go === 'back', max: go==='back'?500:300 });
+  const p = await moderatePost(id,go,String(fd.get('seen') ?? ''),note);
+  if (go === 'feature') return { ok: p.featured ? 'Đã bỏ ghim.' : 'Đã ghim lên đầu trang Khám phá.' };
+  if (go === 'hide' || go === 'show') { await notify(p.workshopId ? await staffOf(p.workshopId) : p.authorId ? [p.authorId] : [], { title: go === 'hide' ? L(`Bài “${p.title}” đã bị ẩn`, `Your post “${p.titleEn || p.title}” was hidden`) : L(`Bài “${p.title}” đã hiện lại`, `Your post “${p.titleEn || p.title}” is visible again`), body: note, href: await mine(p) }); await log(me.id, go === 'hide' ? 'Ẩn bài' : 'Hiện lại bài', p.title, { href: `/quan-tri/noi-dung/${id}` }); return { ok: go === 'hide' ? 'Đã ẩn bài.' : 'Đã hiện lại.' }; }
   const to = p.workshopId ? await staffOf(p.workshopId) : p.authorId ? [p.authorId] : [];
   if (go === 'back') {
-    const reviewNote = str(fd, 'note', 'điều cần sửa', { required: true, max: 500 });
-    await db.update(posts).set({ status: 'rejected', reviewNote }).where(eq(posts.id, id));
+    const reviewNote = note;
     await notify(to, { title: L('Bài viết cần sửa', 'Your post needs changes'), body: reviewNote, href: await mine(p) });
     await log(me.id, 'Trả lại bài', p.title, { href: `/quan-tri/noi-dung/${id}`, detail: reviewNote });
     return { ok: 'Đã trả lại cho người viết.' };
   }
-  if (String(fd.get('seen')) !== p.updatedAt.toISOString()) throw new Oops('Bài vừa được sửa. Tải lại trang để xem bản mới.');
-  await db.update(posts).set({ status: 'published', reviewNote: null, publishedAt: p.publishedAt ?? new Date() }).where(eq(posts.id, id));
   const fans = p.workshopId && !p.publishedAt ? (await db.select({ id: follows.userId }).from(follows).where(eq(follows.workshopId, p.workshopId))).map((x) => x.id) : [];
   await notify(to, { title: L(`Bài “${p.title}” của bạn đã được đăng`, `Your post “${p.titleEn || p.title}” is live`), href: `/bai/${p.slug}` });
   await notify(fans.filter((x) => !to.includes(x)), { title: L(`Bài mới: ${p.title}`, `New post: ${p.titleEn || p.title}`), href: `/bai/${p.slug}` });
@@ -106,7 +107,7 @@ export const comment = act(async (fd) => {
 });
 export const dropComment = act(async (fd) => {
   const u = await actUser();
-  const [c] = await db.delete(comments).where(and(eq(comments.id, mustId(fd)), u.role === 'admin' ? undefined : eq(comments.userId, u.id))).returning({ id: comments.id });
+  const [c] = await db.delete(comments).where(and(eq(comments.id, mustId(fd)), isRealAdmin(u) ? undefined : eq(comments.userId, u.id))).returning({ id: comments.id });
   if (!c) throw new Oops(L('Bạn không xóa được bình luận này.', 'You cannot delete this comment.'));
 });
 export const flagComment = act(async (fd) => {
@@ -147,10 +148,7 @@ export const ask = act(async (fd) => {
 export const answer = act(async (fd) => {
   const { workshop: w } = await actWorkshop(fd), id = mustId(fd);
   const reply = str(fd, 'reply', 'câu trả lời', { required: true, max: 2000 }), shown = fd.get('shown') === '1';
-  const [q] = await db.update(inquiries).set({ reply, shown, status: 'answered', answeredAt: new Date() }).where(and(eq(inquiries.id, id), eq(inquiries.workshopId, w.id))).returning();
-  if (!q) throw new Oops(L('Không tìm thấy tin này.', 'We could not find this message.'));
-  if (q.shown && q.kind !== 'question') await db.update(inquiries).set({ shown: false }).where(eq(inquiries.id, id));
-  if (q.userId) await notify([q.userId], { title: L(`${w.name} đã trả lời bạn`, `${w.name} replied to you`), body: reply.length > 200 ? `${reply.slice(0, 200)}…` : reply, href: '/tin-nhan' });
+  const q = await answerNewInquiry({id,workshopId:w.id,reply,shown,notificationTitle:L(`${w.name} đã trả lời bạn`, `${w.name} replied to you`)});
   if (!q.userId) {
     if (!guestMailEnabled()) return { ok: L('Đã lưu câu trả lời. Khách này không có tài khoản nên không nhận được thông báo, bạn gọi hoặc nhắn họ nhé.', 'Saved. This guest has no account and cannot be notified, so please call or message them.') };
     const result = await notifyGuestReply(q.id);
@@ -162,7 +160,8 @@ export const answer = act(async (fd) => {
 });
 export const closeInquiry = act(async (fd) => {
   const { workshop: w } = await actWorkshop(fd);
-  await db.update(inquiries).set({ status: 'closed' }).where(and(eq(inquiries.id, mustId(fd)), eq(inquiries.workshopId, w.id)));
+  await closeNewInquiry(mustId(fd),w.id);
+  return { ok: L('Đã đóng tin này.', 'Message closed.') };
 });
 
 /* ---------- Mất mã sở hữu ---------- */

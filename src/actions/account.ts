@@ -9,6 +9,8 @@ import { mailReady, sendMail } from '@/lib/mail';
 import { admins, notify } from '@/lib/notify';
 import { checkPassword, hashPassword } from '@/lib/password';
 import { checkSetupCode, setupKey } from '@/lib/setup';
+import { canHoldAdmin } from '@/lib/admin-role';
+import { eligiblePreview, setAdminRole } from '@/lib/admin-role-db';
 import { L } from '@/lib/fmt';
 import { normEmail, normPhone, Oops, sha, str, token } from '@/lib/util';
 import { PROVINCES } from '@/lib/format';
@@ -64,12 +66,11 @@ export const login = act(async (fd) => {
 export const logout = act(async () => { await endSession(); redirect('/dang-nhap'); }, { guest: true });
 /** Vào xem thử khu quản lý bằng tài khoản chỉ đọc. */
 export const tryPortal = act(async () => {
-  const [u] = await db.select({ id: users.id }).from(users).where(eq(users.guest, true)).limit(1);
-  const [w] = u ? await db.select({ slug: workshops.slug }).from(members).innerJoin(workshops, eq(workshops.id, members.workshopId)).where(eq(members.userId, u.id)).orderBy(workshops.createdAt).limit(1) : [];
-  if (!u || !w) throw new Oops(L('Chưa có xưởng để xem thử. Bạn mở xưởng của mình được luôn.', 'There is no preview workshop right now. You can open your own instead.'));
+  const u = await eligiblePreview();
+  if (!u) throw new Oops(L('Chưa có xưởng để xem thử. Bạn mở xưởng của mình được luôn.', 'There is no preview workshop right now. You can open your own instead.'));
   await guard(`thu:${await clientIp()}`, 30, 3600);
   await startSession(u.id);
-  redirect(`/xuong/${w.slug}`);
+  redirect(`/xuong/${u.slug}`);
 }, { guest: true });
 export const leavePreview = act(async (fd) => { if ((await getSession())?.user.guest) await endSession(); redirect(safeNext(fd.get('to'))); }, { guest: true });
 export const logoutOther = act(async (fd) => {
@@ -171,13 +172,14 @@ export const setupAdmin = act(async (fd) => {
   const name = str(fd, 'name', 'họ tên', { required: true, min: 2, max: 80 });
   const c = contact(str(fd, 'contact', 'số điện thoại hoặc email', { required: true }));
   const [has] = await db.select().from(users).where(c.email ? eq(users.email, c.email) : eq(users.phone, c.phone!));
+  if (has && !canHoldAdmin(has)) throw new Oops('Chỉ tài khoản thật, đang hoạt động mới được nhận quyền quản trị.');
   // Tài khoản đã có thì phải đúng mật khẩu cũ, để mã mời không chiếm được tài khoản của người khác.
   if (has && (has.locked || !(await checkPassword(String(fd.get('password') ?? ''), has.passwordHash)))) throw new Oops('Số điện thoại hoặc email này đã có tài khoản. Nhập đúng mật khẩu của tài khoản đó để nhận quyền quản trị.');
   const passwordHash = has ? '' : await hashPassword(newPassword(fd));
   const id = await db.transaction(async (tx) => {
     const [mark] = await tx.insert(settings).values({ key: setupKey(raw), value: new Date().toISOString() }).onConflictDoNothing().returning();
     if (!mark) throw new Oops('Mã này vừa được dùng.');
-    if (has) { await tx.update(users).set({ role: 'admin' }).where(eq(users.id, has.id)); return has.id; }
+    if (has) return setAdminRole(has.id,'admin',tx);
     const [u] = await tx.insert(users).values({ name, ...c, passwordHash, role: 'admin' }).returning({ id: users.id });
     return u.id;
   });

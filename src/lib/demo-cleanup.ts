@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { db, type Tx, users, workshops, settings } from '@/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import { log } from './audit';
+import { isRealAdmin } from './admin-role';
 import { DEMO_GUIDE_AUTHOR } from './demo-guides';
 import { SHOPS } from './demo-data';
 import { ORIGINAL_EDITORIAL_MARKER } from './demo';
@@ -147,8 +148,8 @@ export async function executeDemoCleanup(signature:string,actorId:string){
   // Serialize only the tables implicated in the preview and cascades; short,
   // bounded waits so an active app is not held behind a background cleanup.
   await tx.execute(sql`LOCK TABLE cham.users,cham.workshops,cham.products,cham.passports,cham.posts,cham.collections,cham.orders,cham.images,cham.comments,cham.reactions,cham.follows,cham.favorites,cham.collection_items,cham.claim_requests,cham.transfers,cham.reports,cham.recognitions,cham.workshop_members,cham.village_managers,cham.artisans,cham.batches,cham.scans,cham.passport_events,cham.nfc_tags,cham.subscriptions,cham.payments,cham.sessions,cham.password_resets,cham.notifications,cham.invites,cham.reviews,cham.cart_items,cham.order_items,cham.product_images,cham.inquiries,cham.guest_reply_mail IN SHARE ROW EXCLUSIVE MODE`);
-  const [actor]=await tx.select({role:users.role,locked:users.locked,demo:users.demo}).from(users).where(eq(users.id,actorId));
-  if(!actor||actor.role!=='admin'||actor.locked||actor.demo)throw new Oops('Chỉ quản trị viên thật đang hoạt động mới được xóa dữ liệu minh họa.');
+  const [actor]=await tx.select({role:users.role,locked:users.locked,demo:users.demo,guest:users.guest}).from(users).where(eq(users.id,actorId));
+  if(!isRealAdmin(actor))throw new Oops('Chỉ quản trị viên thật đang hoạt động mới được xóa dữ liệu minh họa.');
   const current=await rows(tx), plan=project(current);
   if(!plan.has)throw new Oops('Không còn dữ liệu minh họa để xóa.');
   if(plan.signature!==signature)throw new Oops('Dữ liệu đã thay đổi. Tải lại trang để xem trước phạm vi mới; chưa xóa gì.');

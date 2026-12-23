@@ -1,13 +1,14 @@
 'use server';
-import { and, count, eq, gt, isNull, ne, or } from 'drizzle-orm';
+import { and, count, eq, gt, isNull, ne } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
-import { db, members, passports, passwordResets, sessions, users, workshops } from '@/db';
+import { db, members, passports, passwordResets, sessions, settings, users, workshops } from '@/db';
 import { act } from '@/lib/act';
 import { actUser, clientIp, endSession, getSession, origin, safeNext, startSession } from '@/lib/auth';
 import { clearLimit, guard } from '@/lib/limit';
 import { mailReady, sendMail } from '@/lib/mail';
 import { admins, notify } from '@/lib/notify';
 import { checkPassword, hashPassword } from '@/lib/password';
+import { checkSetupCode, setupKey } from '@/lib/setup';
 import { normEmail, normPhone, Oops, sha, str, token } from '@/lib/util';
 import { PROVINCES } from '@/lib/format';
 
@@ -152,17 +153,23 @@ export const deleteAccount = act(async (fd) => {
 });
 
 export const setupAdmin = act(async (fd) => {
-  await guard(`setup:${await clientIp()}`, 10, 3600);
-  const want = process.env.SETUP_TOKEN;
-  if (!want || sha(String(fd.get('token') ?? '')) !== sha(want)) throw new Oops('Mã khởi tạo chưa đúng.');
-  const [{ n }] = await db.select({ n: count() }).from(users).where(eq(users.role, 'admin'));
-  if (n) throw new Oops('Đã có quản trị viên. Hãy đăng nhập.');
+  await guard(`setup:${await clientIp()}`, 15, 3600);
+  const raw = String(fd.get('token') ?? '').trim();
+  const kind = await checkSetupCode(raw);
+  if (!kind) throw new Oops('Mã khởi tạo chưa đúng hoặc đã dùng.');
   const name = str(fd, 'name', 'họ tên', { required: true, min: 2, max: 80 });
   const c = contact(str(fd, 'contact', 'số điện thoại hoặc email', { required: true }));
-  const passwordHash = await hashPassword(newPassword(fd));
-  const [has] = await db.select({ id: users.id }).from(users).where(or(c.email ? eq(users.email, c.email) : undefined, c.phone ? eq(users.phone, c.phone) : undefined));
-  const [u] = has ? await db.update(users).set({ role: 'admin', passwordHash }).where(eq(users.id, has.id)).returning({ id: users.id })
-    : await db.insert(users).values({ name, ...c, passwordHash, role: 'admin' }).returning({ id: users.id });
-  await startSession(u.id);
+  const [has] = await db.select().from(users).where(c.email ? eq(users.email, c.email) : eq(users.phone, c.phone!));
+  // Tài khoản đã có thì phải đúng mật khẩu cũ, để mã mời không chiếm được tài khoản của người khác.
+  if (has && (has.locked || !(await checkPassword(String(fd.get('password') ?? ''), has.passwordHash)))) throw new Oops('Số điện thoại hoặc email này đã có tài khoản. Nhập đúng mật khẩu của tài khoản đó để nhận quyền quản trị.');
+  const passwordHash = has ? '' : await hashPassword(newPassword(fd));
+  const id = await db.transaction(async (tx) => {
+    const [mark] = await tx.insert(settings).values({ key: setupKey(raw), value: new Date().toISOString() }).onConflictDoNothing().returning();
+    if (!mark) throw new Oops('Mã này vừa được dùng.');
+    if (has) { await tx.update(users).set({ role: 'admin' }).where(eq(users.id, has.id)); return has.id; }
+    const [u] = await tx.insert(users).values({ name, ...c, passwordHash, role: 'admin' }).returning({ id: users.id });
+    return u.id;
+  });
+  await startSession(id);
   redirect('/quan-tri');
 });

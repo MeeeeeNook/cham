@@ -1,5 +1,5 @@
 // Chạy hết các luồng chính trên khung điện thoại.
-// Cần một cơ sở dữ liệu trống và máy chủ đang chạy: BASE=http://localhost:3100 SETUP_TOKEN=... node tests/e2e.mjs
+// Cần một cơ sở dữ liệu trống và máy chủ đang chạy: BASE=http://localhost:3100 SETUP_TOKEN=... ADMIN_CODES=MA1,MA2 node tests/e2e.mjs
 import { chromium, devices } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -40,8 +40,16 @@ const pic = async (p, hue) => Buffer.from((await p.page.evaluate((h) => { const 
 const ad = await person('admin');
 assert.equal((await ad.page.goto('/', { waitUntil: 'domcontentloaded' })).status(), 200); assert.match(await ad.page.title(), /CHẠM/); step('trang giới thiệu vẫn ở địa chỉ gốc');
 assert.equal(await ad.go('/quan-tri'), 200); assert.match(ad.page.url(), /dang-nhap/); step('chưa đăng nhập thì bị đưa sang đăng nhập');
-await ad.go('/khoi-tao'); await ad.page.getByLabel('Mã khởi tạo').fill('sai'); await ad.page.getByLabel('Họ tên').fill('Quản Trị'); await ad.page.getByLabel('Số điện thoại hoặc email').fill('admin@cham.test'); await ad.page.getByLabel('Mật khẩu', { exact: true }).fill(PW); await ad.press('Tạo quản trị viên'); await ad.see('Mã khởi tạo chưa đúng');
-await ad.page.getByLabel('Mã khởi tạo').fill(process.env.SETUP_TOKEN); await ad.press('Tạo quản trị viên'); await ad.page.waitForURL('**/quan-tri'); assert.equal(await ad.go('/khoi-tao'), 404); step('khởi tạo quản trị viên một lần');
+await ad.go('/khoi-tao'); await ad.page.getByLabel('Mã khởi tạo').fill('sai'); await ad.page.getByLabel('Họ tên').fill('Quản Trị'); await ad.page.getByLabel('Số điện thoại hoặc email').fill('admin@cham.test'); await ad.page.getByLabel('Mật khẩu', { exact: true }).fill(PW); await ad.press('Nhận quyền quản trị'); await ad.see('Mã khởi tạo chưa đúng');
+await ad.page.getByLabel('Mã khởi tạo').fill(process.env.SETUP_TOKEN); await ad.press('Nhận quyền quản trị'); await ad.page.waitForURL('**/quan-tri'); step('khởi tạo quản trị viên đầu tiên');
+const cd = async (p, code, name, who, pw) => { assert.equal(await p.go('/khoi-tao'), 200); await p.page.getByLabel('Mã khởi tạo').fill(code); await p.page.getByLabel('Họ tên').fill(name); await p.page.getByLabel('Số điện thoại hoặc email').fill(who); await p.page.getByLabel('Mật khẩu', { exact: true }).fill(pw); await p.press('Nhận quyền quản trị'); };
+const [C1, C2] = process.env.ADMIN_CODES.split(','), a2 = await person('admin2');
+await cd(a2, process.env.SETUP_TOKEN, 'Kẻ lạ', 'la@cham.test', PW); await a2.see('chưa đúng hoặc đã dùng');
+await cd(a2, C1, 'Kẻ lạ', 'admin@cham.test', 'doan-bua-123'); await a2.see('Nhập đúng mật khẩu của tài khoản đó');
+await cd(a2, C1.toLowerCase(), 'Cẩm Phúc', 'phuc@cham.test', PW); await a2.page.waitForURL('**/quan-tri');
+const a3 = await person('admin3'); await cd(a3, C1, 'Hảo', 'hao@cham.test', PW); await a3.see('chưa đúng hoặc đã dùng');
+await signup(a3, 'Hảo', 'hao@cham.test'); await cd(a3, C2, 'Hảo', 'hao@cham.test', PW); await a3.page.waitForURL('**/quan-tri');
+assert.equal(await a3.go('/khoi-tao'), 404); step('mã quản trị: mỗi mã một lần, không chiếm được tài khoản người khác, hết mã thì đóng trang');
 await ad.go('/quan-tri/cai-dat'); await ad.press('Tạo dữ liệu mẫu'); await ad.see('Ghi lại, mật khẩu chỉ hiện một lần'); await ad.shot('ad-cai-dat', true); step('tạo dữ liệu mẫu');
 await ad.page.getByLabel('Ngân hàng').selectOption('970422'); await ad.page.getByLabel('Số tài khoản').fill('0123456789'); await ad.page.getByLabel('Chủ tài khoản').fill('Nhom Cham'); await ad.press('Lưu'); await ad.see('Đã lưu.');
 await ad.go('/quan-tri/lang-nghe'); await ad.see('Bát Tràng');

@@ -24,7 +24,7 @@ npm run db:migrate
 npm run dev
 ```
 
-Mở `/khoi-tao`, nhập `SETUP_TOKEN` để tạo quản trị viên đầu tiên. Sau đó vào Quản trị, Thêm, Cài đặt để tạo dữ liệu mẫu nếu cần.
+Mở `/khoi-tao`, nhập `SETUP_TOKEN` để tạo quản trị viên đầu tiên. Sau đó vào Quản trị, Thêm, Cài đặt để tạo dữ liệu mẫu nếu cần. Thêm người: đặt `ADMIN_CODES` (mỗi mã dùng một lần), hoặc vào Quản trị, Người dùng, Cho làm quản trị.
 
 ## Triển khai
 
@@ -52,7 +52,7 @@ tests          crypto.test.ts (vector chuẩn), e2e.mjs (chạy hết luồng tr
 
 ```bash
 npm test
-BASE=http://localhost:3000 SETUP_TOKEN=... node tests/e2e.mjs   # cần cơ sở dữ liệu trống
+BASE=http://localhost:3000 SETUP_TOKEN=... ADMIN_CODES=MA1,MA2 node tests/e2e.mjs   # cần cơ sở dữ liệu trống
 ```
 
 Mọi bảng nằm trong schema Postgres tên `cham`, nên có thể dùng chung một cơ sở dữ liệu với ứng dụng khác mà không đụng nhau.

@@ -8,12 +8,14 @@ import { comment, dropComment, flagComment, react } from '@/actions/community';
 import { ActButton, Field, Form, Images, Share, Submit } from '@/components/client';
 import { Icon } from '@/components/icon';
 import { Md } from '@/components/md';
+import { PublicTranslation } from '@/components/public-translation';
 import { byline, Crumbs, PostCard, ProductCard } from '@/components/ui';
 import { comments, db, posts, products, reactions } from '@/db';
 import { getUser } from '@/lib/auth';
 import { getF } from '@/lib/lang';
 import { kindName, minutes } from '@/lib/posts';
 import { siteUrl } from '@/lib/passport';
+import { sourceHash } from '@/lib/public-translation';
 import { postWith, published, shown } from '@/lib/shop';
 type Props = { params: Promise<{ slug: string }> };
 const load = cache((slug: string) => db.query.posts.findFirst({ where: and(eq(posts.slug, slug), published), with: { workshop: true, village: true, author: { columns: { name: true, role: true } } } }));
@@ -41,7 +43,7 @@ export default async function Page({ params }: Props) {
     <div className="acts" style={{ borderTop: '1px solid var(--line)', paddingTop: 16 }}>{u ? <><ActButton action={react} hidden={{ id: p.id, kind: 'like' }} className={liked ? 'btn' : 'btn alt'}><Icon n="heart" s={19} />{t('Hữu ích', 'Helpful')}{rs[0].n > 0 && ` (${num(rs[0].n)})`}</ActButton><ActButton action={react} hidden={{ id: p.id, kind: 'save' }} className={saved ? 'btn' : 'btn alt'}>{saved ? t('Đã lưu', 'Saved') : t('Lưu đọc sau', 'Save for later')}</ActButton></> : <Link className="btn alt" href={login}><Icon n="heart" s={19} />{t('Hữu ích', 'Helpful')}{rs[0].n > 0 && ` (${num(rs[0].n)})`}</Link>}{p.village && <Link className="btn alt" href={`/lang-nghe/${p.village.slug}`}>{t(`Xem làng ${p.village.name}`, `See ${p.village.name}`)}</Link>}</div>
     <section id="binh-luan" className="stack" style={{ paddingTop: 18, scrollMarginTop: 90 }}><h2>{cs.length ? t(`${cs.length} bình luận`, `${cs.length} comment${cs.length > 1 ? 's' : ''}`) : t('Bình luận', 'Comments')}</h2>
       {u ? <Form action={comment} hidden={{ id: p.id }} reset><Field label={t('Viết bình luận', 'Write a comment')} name="body" area rows={3} maxLength={1500} /><Images name="image" max={1} label={t('Kèm ảnh, nếu có', 'Add a photo if you like')} /><Submit className="btn">{t('Gửi', 'Post')}</Submit></Form> : <p className="muted"><Link className="link" href={login}>{t('Đăng nhập', 'Sign in')}</Link> {t('để bình luận.', 'to comment.')}</p>}
-      {cs.length > 0 && <ul className="cm">{cs.map((x) => <li key={x.id}><span className="ava">{x.user.name.trim().split(' ').at(-1)![0].toUpperCase()}</span><div><p><b>{x.user.role === 'admin' ? 'CHẠM' : x.user.name}</b> <span className="m">{f.ago(x.createdAt)}</span></p><p className="pre">{x.body}</p>{x.imageId && <img src={`/anh/${x.imageId}`} alt="" loading="lazy" />}{u && u.id !== x.userId && u.role !== 'admin' && <ActButton action={flagComment} hidden={{ id: x.id }} className="link small ghostb">{t('Báo xấu', 'Report')}</ActButton>}{u && (u.id === x.userId || u.role === 'admin') && <ActButton action={dropComment} hidden={{ id: x.id }} className="link small ghostb">{t('Xóa', 'Delete')}</ActButton>}</div></li>)}</ul>}</section></article>
+      {cs.length > 0 && <ul className="cm">{cs.map((x) => <li key={x.id}><span className="ava">{x.user.name.trim().split(' ').at(-1)![0].toUpperCase()}</span><div><p><b>{x.user.role === 'admin' ? 'CHẠM' : x.user.name}</b> <span className="m">{f.ago(x.createdAt)}</span></p><p className="pre">{x.body}</p>{en && <PublicTranslation key={sourceHash({ body: x.body })} target={{ kind: 'comment', id: x.id, parentId: p.id }} />}{x.imageId && <img src={`/anh/${x.imageId}`} alt="" loading="lazy" />}{u && u.id !== x.userId && u.role !== 'admin' && <ActButton action={flagComment} hidden={{ id: x.id }} className="link small ghostb">{t('Báo xấu', 'Report')}</ActButton>}{u && (u.id === x.userId || u.role === 'admin') && <ActButton action={dropComment} hidden={{ id: x.id }} className="link small ghostb">{t('Xóa', 'Delete')}</ActButton>}</div></li>)}</ul>}</section></article>
     {items.length > 0 && <section className="sec"><div className="sh" style={{ marginBottom: 16 }}><h2>{p.workshop ? t('Đồ của xưởng này', 'From this workshop') : t('Món đồ liên quan', 'Related pieces')}</h2></div><div className="pgrid">{items.map((x) => <ProductCard key={x.id} p={x} />)}</div></section>}
     {more.length > 0 && <section className="sec" style={{ paddingTop: 0 }}><h2 style={{ marginBottom: 16 }}>{t('Đọc tiếp', 'Keep reading')}</h2><div className="agrid">{more.map((x) => <PostCard key={x.id} p={x} />)}</div></section>}</main>;
 }

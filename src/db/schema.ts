@@ -412,6 +412,22 @@ export const favorites = pgTable('favorites', {
   createdAt: created(),
 }, (t) => [primaryKey({ columns: [t.userId, t.productId] })]);
 
+// Bộ sưu tập do người dùng đặt tên, riêng tư mặc định; link chia sẻ được thu hồi bằng cách xóa token.
+export const collections = pgTable('collections', {
+  id: id(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  shareToken: text('share_token').unique(),
+  createdAt: created(),
+  updatedAt: at('updated_at').notNull().defaultNow(),
+}, (t) => [index('collections_user').on(t.userId, t.updatedAt)]);
+
+export const collectionItems = pgTable('collection_items', {
+  collectionId: uuid('collection_id').notNull().references(() => collections.id, { onDelete: 'cascade' }),
+  productId: uuid('product_id').notNull().references(() => products.id, { onDelete: 'cascade' }),
+  createdAt: created(),
+}, (t) => [primaryKey({ columns: [t.collectionId, t.productId] }), index('collection_items_product').on(t.productId)]);
+
 export const cartItems = pgTable('cart_items', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   productId: uuid('product_id').notNull().references(() => products.id, { onDelete: 'cascade' }),
@@ -573,6 +589,11 @@ export const reviewRel = relations(reviews, ({ one }) => ({
   user: one(users, { fields: [reviews.userId], references: [users.id] }),
 }));
 export const cartRel = relations(cartItems, ({ one }) => ({ product: one(products, { fields: [cartItems.productId], references: [products.id] }) }));
+export const collectionRel = relations(collections, ({ many }) => ({ items: many(collectionItems) }));
+export const collectionItemRel = relations(collectionItems, ({ one }) => ({
+  collection: one(collections, { fields: [collectionItems.collectionId], references: [collections.id] }),
+  product: one(products, { fields: [collectionItems.productId], references: [products.id] }),
+}));
 export const favRel = relations(favorites, ({ one }) => ({ product: one(products, { fields: [favorites.productId], references: [products.id] }) }));
 export const subRel = relations(subscriptions, ({ one }) => ({ workshop: one(workshops, { fields: [subscriptions.workshopId], references: [workshops.id] }) }));
 export const reportRel = relations(reports, ({ one }) => ({

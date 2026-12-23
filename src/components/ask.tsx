@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 import { ask } from '@/actions/community';
-import { db, inquiries } from '@/db';
+import { db, inquiries, products } from '@/db';
 import { getUser } from '@/lib/auth';
 import { today } from '@/lib/format';
 import { getF } from '@/lib/lang';
+import { live } from '@/lib/query';
+import { sourceHash } from '@/lib/public-translation';
 import { Field, Form, Sheet, Submit } from './client';
+import { PublicTranslation } from './public-translation';
 
 export async function AskSheet({ workshop, product, kind = 'question', trigger, className }: { workshop: string; product?: string; kind?: 'question' | 'visit' | 'wholesale'; trigger: ReactNode; className?: string }) {
   const { t } = await getF(), u = await getUser();
@@ -16,7 +19,7 @@ export async function AskSheet({ workshop, product, kind = 'question', trigger, 
 }
 /** Câu hỏi xưởng đã trả lời và cho hiện công khai. */
 export async function Answers({ workshop, product }: { workshop: string; product?: string }) {
-  const { t, day, en } = await getF(), viet = (s: string) => /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i.test(s);
-  const qs = await db.select().from(inquiries).where(and(eq(inquiries.workshopId, workshop), product ? eq(inquiries.productId, product) : undefined, eq(inquiries.shown, true), eq(inquiries.kind, 'question'), eq(inquiries.status, 'answered'))).orderBy(desc(inquiries.answeredAt)).limit(12);
-  return qs.length ? <ul className="qa">{qs.map((q) => <li key={q.id}><p className="q">{q.message}</p><p className="a">{q.reply}</p><p className="m">{q.name}, {day(q.createdAt)}{en && viet(`${q.message} ${q.reply}`) && <>. <a className="link" target="_blank" rel="noreferrer" href={`https://translate.google.com/?sl=vi&tl=en&op=translate&text=${encodeURIComponent(`${q.message}\n\n${q.reply}`)}`}>Translate</a></>}</p></li>)}</ul> : <p className="muted">{t('Chưa có câu hỏi nào. Bạn hỏi trước đi, xưởng sẽ trả lời ngay tại đây.', 'No questions yet. Ask the first one and the workshop will answer here.')}</p>;
+  const { t, day, en } = await getF();
+  const qs = await db.select({ id: inquiries.id, name: inquiries.name, message: inquiries.message, reply: inquiries.reply, createdAt: inquiries.createdAt }).from(inquiries).where(and(eq(inquiries.workshopId, workshop), inArray(inquiries.workshopId, live()), or(isNull(inquiries.productId), inArray(inquiries.productId, db.select({ id: products.id }).from(products).where(and(eq(products.status, 'active'), eq(products.workshopId, workshop))))), product ? eq(inquiries.productId, product) : undefined, eq(inquiries.shown, true), eq(inquiries.kind, 'question'), eq(inquiries.status, 'answered'))).orderBy(desc(inquiries.answeredAt)).limit(12);
+  return qs.length ? <ul className="qa">{qs.map((q) => <li key={q.id}><p className="q">{q.message}</p><p className="a">{q.reply}</p><p className="m">{q.name}, {day(q.createdAt)}</p>{en && <PublicTranslation key={sourceHash({ question: q.message, answer: q.reply })} target={{ kind: 'inquiry', id: q.id, parentId: workshop, productId: product }} />}</li>)}</ul> : <p className="muted">{t('Chưa có câu hỏi nào. Bạn hỏi trước đi, xưởng sẽ trả lời ngay tại đây.', 'No questions yet. Ask the first one and the workshop will answer here.')}</p>;
 }

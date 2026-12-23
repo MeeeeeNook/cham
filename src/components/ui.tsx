@@ -20,10 +20,10 @@ export function Photo({ id, craft, alt = '', eager }: { id?: string | null; craf
 }
 export const Thumb = (p: { id?: string | null; craft: string }) => <span className="thumb"><Photo {...p} /></span>;
 export const productHref = (p: { id: string; slug?: string | null }) => `/san-pham/${p.slug ?? p.id}`;
-export type CardProduct = { materials?: string; materialsEn?: string; id: string; slug?: string | null; name: string; nameEn: string; craft: string; images: { imageId: string }[]; workshop: { name: string; province?: string } };
+export type CardProduct = { materials?: string; materialsEn?: string; id: string; slug?: string | null; name: string; nameEn: string; craft: string; images: { imageId: string }[]; workshop: { name: string; province?: string; demo?: boolean } };
 export async function ProductCard({ p, eager, own }: { p: CardProduct; eager?: boolean; own?: boolean }) {
-  const { c } = await getF();
-  return <Link className="pc" href={productHref(p)}><span className="im"><Photo id={p.images[0]?.imageId} craft={p.craft} alt="" eager={eager} /></span><h3>{c(p.name, p.nameEn)}</h3><span className="m">{(own && c(p.materials ?? '', p.materialsEn ?? '')) || p.workshop.name}</span></Link>;
+  const { c, t } = await getF();
+  return <Link className="pc" href={productHref(p)}><span className="im"><Photo id={p.images[0]?.imageId} craft={p.craft} alt="" eager={eager} /></span><h3>{c(p.name, p.nameEn)}</h3><span className="m">{(own && c(p.materials ?? '', p.materialsEn ?? '')) || p.workshop.name}{p.workshop.demo && <> · {t('Minh họa','Demo')}</>}</span></Link>;
 }
 export type CardShop = { slug: string; name: string; craft: string; province: string; coverId: string | null; tagline: string; taglineEn: string; village?: { name: string } | null; products?: unknown[] };
 export async function ShopCard({ w, n }: { w: CardShop; n?: number }) {

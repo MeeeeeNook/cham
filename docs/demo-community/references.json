@@ -23,6 +23,11 @@
       "path": "/huong-dan",
       "reference": "src/app/(khach)/huong-dan/page.tsx",
       "scope": "Compare image and serial, recall status, second-hand proof and transfer"
+    },
+    {
+      "title": "NXP application note AN12196",
+      "url": "https://www.nxp.com/docs/en/application-note/AN12196.pdf",
+      "scope": "Configured secure dynamic messaging; no claim of physical CHẠM verification"
     }
   ]
 }

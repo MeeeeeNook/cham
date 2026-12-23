@@ -1,0 +1,20 @@
+# Targeted editorial correction release (24 Dec 2026)
+
+Corrects seven known editorial rows; no changes to arbitrary user content. The checked-in snapshot file contains exact original and corrected bilingual fields, owned editorial scope, kind/craft/village and featured status. It also validates that the corrected source files match every new field. No changes to slugs, title, tags, ownership, cover references, publication state or view counts.
+
+Original reviewed sources and additional provenance:
+- Chuông festival: Hà Nội culture department's 2026 announcement distinguishes annual main date 10/3 lunar from the 2026 programme 9–11/3. The embroidery memorial is 12/6 lunar; Đào Xá's Đông communal house is a documented ceremony venue. See travel.json sources.
+- Indigo: Carlos Museum and Art Institute of Chicago explain the water-soluble reduced form and oxidation back to blue indigo. No chemical recipes added.
+- Ceramic tableware/gifts: Vietnam NIFC food-contact testing and national QCVN 12-4:2015/BYT (current status verified in VNSQI catalogue), no product is deemed safe without evidence.
+- Lùng Tám: provincial cultural source describes melted beeswax; participation must be supervised and not interfere with a working loom.
+- NFC and old tag guide: CHẠM FAQ, current buyer guide and NXP AN12196 (secure dynamic messaging is configured). Registration/proof is not legal title or physical authenticity; no guarantee of a transaction. Legacy original slug observed in seed source as doc-tem-cham-so-nao-la-gi. The old legacy row has null author/workshop, demo=false, expected desk cover metadata and original published/created/updated timestamps.
+- Paper dó source correction only: the National Cultural Digital Data page describes itself as an illustrative, unverified preview. The existing Getty entry is sound; add national history museum records for Đông Hồ paper and imperial edicts.
+- Two regional village reference-only fixes: Định Yên demo data link replaced with Đồng Tháp tourism sources (traditional market/recreation) alongside current Lai Vung and heritage references. Mã Châu demo link replaced with Hội An heritage centre (silk history and surveys) and current Nam Phước commune portal, retain the 2025 boundary resolution. An official city tourism article says “xã Duy Xuyên” but earlier provincial planning and the administrative resolution support former Nam Phước→current Nam Phước, so that conflicting page is not included; verify exact destination with a local host. Modern equipment is reasonably historical from heritage sources but precise current workshops are not confirmed; no current workshop guarantee added.
+
+## Mutation guard
+
+Automatic existing-demo seed may apply only with verified demo_4 marker + a canonical demo workshop. SEED_DEMO_EDITORIAL_CORRECTIONS=0 disables; Vercel previews require explicit 1. This flag is independent of adding new articles and cannot be bypassed via a CLI. Atomic dedicated marker and row updates are in one transaction; if already marked, skip. New/fresh seed sources contain corrections from the start. Missing rows, deleted rows, changed title/slug/text/tags, hidden/draft status, modified metadata/timestamp or noncanonical author/cover are skipped. New reviews must not clear the marker.
+
+The new guide and community rows must retain their original release marker and locked synthetic editor identity; cover bytes match checked-in source for the 5 guide rows, community has no cover. For the legacy desk cover that may be stored remotely, only existing public null-owner MIME/size metadata is checked (with exact byte comparison when DB bytes exist), plus exact canonical original row fields/timestamps. No access to external storage. Any ambiguity skips the row. The only mutated post fields are bilingual body/excerpt and updatedAt. Images, authors, comments, reactions and unrelated records are untouched.
+
+Local verification: typecheck, test suite, fresh migrated disposable Postgres cham_editorial_test on loopback 5466. The integration test tests/demo-editorial-corrections.local.ts has explicit DB guards. No actual production mutation has been performed here.

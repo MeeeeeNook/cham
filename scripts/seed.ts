@@ -7,6 +7,7 @@ import { readDemoGuideFiles, seedDemoGuides } from '@/lib/demo-guides-import';
 import { join } from 'node:path';
 import { SHOPS } from '@/lib/demo-data';
 import { recognizeManualDemo } from '@/lib/demo-legacy';
+import { applyEditorialCorrections } from '@/lib/demo-editorial-corrections';
 import { seedDemoCommunity } from '@/lib/demo-community-import';
 import { allowDemoAddition } from '@/lib/demo-seed-policy';
 import { seedRegionalVillages } from '@/lib/regional-villages';
@@ -25,13 +26,13 @@ async function main() {
   const base = await db.select({ id: workshops.id }).from(workshops).where(and(eq(workshops.demo, true), inArray(workshops.slug, baseSlugs))).limit(1);
   const [marker] = await db.select().from(settings).where(eq(settings.key, 'demo_4'));
   const [old] = await db.select().from(settings).where(eq(settings.key, 'demo_seeded'));
-  const expansion = allowDemoAddition(process.env, 'SEED_DEMO_EXPANSION'), guides = allowDemoAddition(process.env, 'SEED_DEMO_GUIDES'), community = allowDemoAddition(process.env, 'SEED_DEMO_COMMUNITY');
+  const expansion = allowDemoAddition(process.env, 'SEED_DEMO_EXPANSION'), guides = allowDemoAddition(process.env, 'SEED_DEMO_GUIDES'), community = allowDemoAddition(process.env, 'SEED_DEMO_COMMUNITY'), corrections = allowDemoAddition(process.env, 'SEED_DEMO_EDITORIAL_CORRECTIONS');
   const [anyDemo] = await db.select({ id: workshops.id }).from(workshops).where(eq(workshops.demo, true)).limit(1);
   // Existing demo: only additive changes. A missing legacy marker must never
   // trigger a destructive wipe/reset. Auto-expand a verified demo_4 environment.
   if (anyDemo) {
     let verified = !!marker;
-    if (!verified && !old && (expansion || guides || community) && process.env.VERCEL_ENV !== 'preview') verified = await recognizeManualDemo();
+    if (!verified && !old && (expansion || guides || community || corrections) && process.env.VERCEL_ENV !== 'preview') verified = await recognizeManualDemo();
     if (expansion && base.length && verified && await seedDemoExpansion()) console.log('[minh họa] Đã thêm 5 xưởng, 10 món và 20 hồ sơ minh họa.');
     // Nạp bài chỉ cho dữ liệu demo_4 đã có sẵn, hoặc mẫu thủ công gốc được nhận diện chính xác.
     // Không dùng CLI import có chế độ ghi trực tiếp; cùng hàm với các kiểm tra khóa riêng.
@@ -45,6 +46,10 @@ async function main() {
     if (base.length && verified && community) {
       const r = await seedDemoCommunity();
       console.log(`[cộng đồng minh họa] Đã thêm ${r.inserted.length} bài, bỏ qua ${r.skipped.length} bài.`);
+    }
+    if (base.length && verified && corrections) {
+      const r=await applyEditorialCorrections();
+      console.log(`[đính chính biên tập] Đã cập nhật ${r.updated.length} bài, bỏ qua ${r.skipped.length} bài không khớp hoặc đã cập nhật.`);
     }
     return;
   }

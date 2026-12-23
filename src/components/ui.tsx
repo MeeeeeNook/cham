@@ -13,8 +13,9 @@ import { Icon } from './icon';
 export function Bar({ title, back, children }: { title: string; back?: string; children?: ReactNode }) {
   return <header className="bar">{back && <Back href={back} />}<h1>{title}</h1>{children}</header>;
 }
-export function Photo({ id, craft, alt = '', eager }: { id?: string | null; craft: string; alt?: string; eager?: boolean }) {
+export function Photo({ id, craft, alt = '', eager, thumbnail }: { id?: string | null; craft: string; alt?: string; eager?: boolean; thumbnail?: string }) {
   // eslint-disable-next-line @next/next/no-img-element
+  if (id && thumbnail) return <picture style={{display:'contents'}}><source media="(max-resolution: 2dppx), (max-width: 420px) and (max-resolution: 3dppx)" srcSet={`/anh/thu-nho/${thumbnail}`} /><img src={`/anh/${id}`} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" /></picture>;
   if (id) return <img src={`/anh/${id}`} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" />;
   if (hasArt(craft)) return <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: artSvg(craft) }} />;
   return <span style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: 'var(--cham-l)', background: 'var(--wash)' }}><Icon n="box" s={30} /></span>;
@@ -24,9 +25,9 @@ export const productHref = (p: { id: string; slug?: string | null }) => `/san-ph
 export const hasDemoLabel = (text: string) => /\((?:minh họa|demo)(?:\s*\/\s*(?:minh họa|demo))*\)\s*$/iu.test(text);
 const DemoBadge = ({ label }: { label: string }) => <span className="demo-badge">{label}</span>;
 export type CardProduct = { materials?: string; materialsEn?: string; id: string; slug?: string | null; name: string; nameEn: string; craft: string; images: { imageId: string }[]; workshop: { name: string; province?: string; demo: boolean } };
-export async function ProductCard({ p, eager, own, tagLabel }: { p: CardProduct; eager?: boolean; own?: boolean; tagLabel?: string }) {
+export async function ProductCard({ p, eager, own, tagLabel, thumbnail }: { p: CardProduct; eager?: boolean; own?: boolean; tagLabel?: string; thumbnail?: string }) {
   const { c, t } = await getF(), name = c(p.name, p.nameEn), sub = (own && c(p.materials ?? '', p.materialsEn ?? '')) || p.workshop.name;
-  return <Link className="pc" href={productHref(p)}><span className="im"><Photo id={p.images[0]?.imageId} craft={p.craft} alt="" eager={eager} /></span><h3>{name}</h3><span className="m">{sub}{p.workshop.demo && !hasDemoLabel(name) && !hasDemoLabel(sub) && <DemoBadge label={t('Minh họa','Demo')} />}</span>{tagLabel && <span className="m" data-nfc-record>{tagLabel}</span>}</Link>;
+  return <Link className="pc" href={productHref(p)}><span className="im"><Photo id={p.images[0]?.imageId} craft={p.craft} alt="" eager={eager} thumbnail={thumbnail} /></span><h3>{name}</h3><span className="m">{sub}{p.workshop.demo && !hasDemoLabel(name) && !hasDemoLabel(sub) && <DemoBadge label={t('Minh họa','Demo')} />}</span>{tagLabel && <span className="m" data-nfc-record>{tagLabel}</span>}</Link>;
 }
 export type CardShop = { slug: string; name: string; craft: string; province: string; coverId: string | null; tagline: string; taglineEn: string; demo: boolean; village?: { name: string } | null; products?: unknown[] };
 export async function ShopCard({ w, n }: { w: CardShop; n?: number }) {

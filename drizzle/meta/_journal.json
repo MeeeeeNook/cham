@@ -78,6 +78,13 @@
       "when": 1798062745837,
       "tag": "0010_private_report_evidence",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798064431850,
+      "tag": "0011_catalog_thumbnails",
+      "breakpoints": true
     }
   ]
 }

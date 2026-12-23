@@ -20,6 +20,16 @@ async function once(key: string, run: () => Promise<unknown>, say: string) {
   if (!mark) return;
   try { await run(); console.log(say); } catch (e) { await db.delete(settings).where(eq(settings.key, key)); throw e; }
 }
+async function seedCatalogDemoThumbs(){
+  // Optional optimization, never a reason for build failure. Dynamic import
+  // keeps native image conversion out of installations without this demo hook.
+  if(process.env.VERCEL_ENV==='preview'||process.env.SEED_DEMO_THUMBNAILS==='0'||process.env.CHAM_CARD_THUMBNAILS==='0')return;
+  try {
+    const {seedDemoCatalogThumbnails}=await import('@/lib/precompute-thumbnails');
+    const r=await seedDemoCatalogThumbnails();
+    if(r?.examined)console.log(`[ảnh thu nhỏ minh họa] Đã tạo ${r.inserted} ảnh; xem trước ${r.examined}, giữ nguyên ảnh gốc.`);
+  }catch{console.warn('[ảnh thu nhỏ minh họa] Chưa tạo được ảnh thu nhỏ; giữ nguyên ảnh gốc.');}
+}
 async function main() {
   if (!dbUrl()) return;
   await once('villages_3', seedVillages, '[làng nghề] Đã cập nhật danh sách.');
@@ -62,6 +72,7 @@ async function main() {
       const r=await applyLegacyEditorialCorrections();
       console.log(`[đính chính biên tập cũ] Đã cập nhật ${r.updated.length} bài, bỏ qua ${r.skipped.length} bài không khớp hoặc đã cập nhật.`);
     }
+    if(base.length && verified)await seedCatalogDemoThumbs();
     return;
   }
   // Do not revive a removed demo, and do not create demo data by default on
@@ -73,5 +84,6 @@ async function main() {
     console.log(`[cộng đồng minh họa] Đã thêm ${r.inserted.length} bài, bỏ qua ${r.skipped.length} bài.`);
   }
   if (expansion && await seedDemoExpansion()) console.log('[minh họa] Đã thêm 5 xưởng, 10 món và 20 hồ sơ minh họa.');
+  await seedCatalogDemoThumbs();
 }
 main().then(() => process.exit(0), (e) => { console.error('[nạp dữ liệu]', e); process.exit(1); });

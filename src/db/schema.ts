@@ -73,6 +73,17 @@ export const images = pgTable('images', {
   createdAt: created(),
 });
 
+/** Derived catalog previews only. Originals remain in images; deletion cascades. */
+export const imageThumbnails = pgTable('image_thumbnails', {
+  imageId: uuid('image_id').primaryKey().references(() => images.id, { onDelete: 'cascade' }),
+  bytes: bytea('bytes').notNull(),
+  sourceHash: text('source_hash').notNull(),
+  etag: text('etag').notNull(),
+  width: smallint('width').notNull(),
+  height: smallint('height').notNull(),
+  createdAt: created(),
+});
+
 /* ---------- Làng nghề, xưởng ---------- */
 export const villages = pgTable('villages', {
   id: id(),

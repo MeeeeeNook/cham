@@ -14,7 +14,7 @@ const shared = sharedUrl(process.env, true), own = ownUrl(process.env, true);
 const url = own || shared;
 if (!url) { console.log('[migrate] Chưa có cơ sở dữ liệu, bỏ qua.'); process.exit(0); }
 
-const db = new pg.Client({ connectionString: url });
+const db = new pg.Client({ connectionString: url.replace(/sslmode=(require|prefer|verify-ca)/, 'sslmode=verify-full') });
 await db.connect();
 await db.query('select pg_advisory_lock(727001)');
 await migrate(drizzle(db), { migrationsFolder: './drizzle', migrationsSchema: 'cham' });

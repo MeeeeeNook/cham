@@ -11,7 +11,7 @@ const store = globalThis as unknown as { __chamDb?: DB };
 function connect(): DB {
   const url = dbUrl();
   if (!url) throw new Error('Thiếu DATABASE_URL');
-  const pool = new pg.Pool({ connectionString: url, max: 5, idleTimeoutMillis: 10_000 });
+  const pool = new pg.Pool({ connectionString: url.replace(/sslmode=(require|prefer|verify-ca)/, 'sslmode=verify-full'), max: 5, idleTimeoutMillis: 10_000 });
   pool.on('error', (e) => console.error('pg pool', e.message));
   return drizzle(pool, { schema });
 }

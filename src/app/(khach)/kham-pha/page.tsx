@@ -13,7 +13,7 @@ import { postWith, published } from '@/lib/shop';
 export const generateMetadata = meta('Khám phá', 'Explore');
 const N = 12;
 const SUB: Record<PostKind, [string, string]> = {
-  story: ['Người thật, việc thật ở các xưởng.', 'Real people and real work from the workshops.'], guide: ['Cách phân biệt, chọn và hiểu một món đồ thủ công.', 'How to tell, choose and understand handmade pieces.'],
+  story: ['Chuyện nghề do xưởng chia sẻ và bài minh họa được ghi nhãn.', 'Workshop stories and clearly labelled illustrative posts.'], guide: ['Cách phân biệt, chọn và hiểu một món đồ thủ công.', 'How to tell, choose and understand handmade pieces.'],
   tutorial: ['Làm thử ở nhà, đồ nghề đơn giản.', 'Things to make at home with simple tools.'], travel: ['Đi làng nghề thế nào, xem gì, mua gì cho đúng.', 'How to visit craft villages, what to see and what to buy.'],
   tips: ['Giữ gìn, sửa chữa, gói quà. Đọc trong hai phút.', 'Care, repair and gift wrapping, in two minutes.'], community: ['Hỏi nhau, khoe món đồ nhà mình, kể chuyện.', 'Ask each other, share your pieces, tell their stories.'],
 };

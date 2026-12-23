@@ -9,6 +9,7 @@ import { SHOPS } from './demo-data';
 import { hashPassword } from './password';
 import { slugify } from './util';
 import { allowDemoAddition } from './demo-seed-policy';
+import { assertHanoiTravelGuideRelease, HANOI_TRAVEL_GUIDE_LINKS, HANOI_TRAVEL_GUIDE_MARKER } from './hanoi-travel-guide-release';
 
 export const SOUTH_GUIDE_MARKER = 'demo_guides_20261224_south_v1';
 export const SOUTH_GUIDE_SLUGS = ['mot-ngay-gom-lai-thieu-son-mai-tuong-binh-hiep','mang-thit-doc-kenh-thay-cai','dinh-yen-mot-ngay-xem-det-chieu'] as const;
@@ -50,10 +51,14 @@ async function readCover(slug: string): Promise<Buffer> {
 }
 
 /** Add reviewed articles only to a verified seeded demo_4 fixture. Never updates or deletes pre-existing records. */
-export async function seedDemoGuides(guides: DemoGuide[], options: { automatic?: boolean; southRelease?: boolean } = {}) {
+export async function seedDemoGuides(guides: DemoGuide[], options: { automatic?: boolean; southRelease?: boolean; hanoiTravelRelease?: boolean } = {}) {
   if (process.env.SEED_DEMO_GUIDES === '0') throw new Error('Đã tắt nạp bài mẫu (SEED_DEMO_GUIDES=0).');
   guides = parseDemoGuides(guides);
   if (options.southRelease && (!options.automatic || guides.length !== SOUTH_GUIDE_SLUGS.length || !SOUTH_GUIDE_SLUGS.every(slug => guides.some(g=>g.slug===slug)))) throw new Error('Bộ bài miền Nam phải gồm đúng ba bài đã duyệt.');
+  if (options.hanoiTravelRelease) {
+    if (!options.automatic || options.southRelease) throw new Error('Bộ bài Hà Nội chỉ dùng cho lần nạp tự động riêng.');
+    assertHanoiTravelGuideRelease(guides);
+  }
   if (options.automatic && !allowDemoAddition(process.env, 'SEED_DEMO_GUIDES')) return { inserted: [], skipped: guides.map(g => g.slug) };
   return db.transaction(async tx => {
     // Require existing demo data, so deleting demo premises cannot implicitly republish content.
@@ -61,11 +66,25 @@ export async function seedDemoGuides(guides: DemoGuide[], options: { automatic?:
     const canonical = SHOPS.map(s => slugify(s.name));
     const [sample] = await tx.select({ id: workshops.id }).from(workshops).where(and(eq(workshops.demo, true), inArray(workshops.slug, canonical))).limit(1);
     if (!marker || !sample) throw new Error('Không xác minh được bộ dữ liệu demo_4. Không tự nạp bài trên kho thật hoặc kho đã xóa mẫu.');
+    // A source-only village may have been deleted/renamed by its owner or
+    // regional imports deliberately disabled. Defer this complete new batch
+    // without claiming the marker or recreating the profile.
+    if (options.hanoiTravelRelease) {
+      const [done] = await tx.select({ key: settings.key }).from(settings).where(eq(settings.key,HANOI_TRAVEL_GUIDE_MARKER));
+      if (done) return { inserted: [], skipped: guides.map(g=>g.slug) };
+      const required = guides.map(g=>g.village!);
+      const known = new Map((await tx.select({ slug: villages.slug, name: villages.name, province: villages.province, craft: villages.craft }).from(villages).where(inArray(villages.slug,required)).for('share')).map(v=>[v.slug,v]));
+      const missingVillages = guides.filter(g=>{
+        const link = HANOI_TRAVEL_GUIDE_LINKS[g.slug as keyof typeof HANOI_TRAVEL_GUIDE_LINKS], v = known.get(link.village);
+        return !v || v.name!==link.name || v.province!=='Hà Nội' || v.craft!==link.craft;
+      }).map(g=>g.village!);
+      if (missingVillages.length) return { inserted: [], skipped: guides.map(g=>g.slug), missingVillages };
+    }
     // The automatic release is one-shot. Keep its marker in the same transaction as
     // all inserts, including the no-new-rows case; a failed import leaves no marker.
     // An owner may remove demo posts without subsequent builds restoring them.
     if (options.automatic) {
-      const [first] = await tx.insert(settings).values({ key: options.southRelease ? SOUTH_GUIDE_MARKER : 'demo_guides_20261224_v1', value: new Date().toISOString() }).onConflictDoNothing().returning();
+      const [first] = await tx.insert(settings).values({ key: options.hanoiTravelRelease ? HANOI_TRAVEL_GUIDE_MARKER : options.southRelease ? SOUTH_GUIDE_MARKER : 'demo_guides_20261224_v1', value: new Date().toISOString() }).onConflictDoNothing().returning();
       if (!first) return { inserted: [], skipped: guides.map(g => g.slug) };
     }
     const slugs = guides.flatMap(g => g.village ? [g.village] : []);

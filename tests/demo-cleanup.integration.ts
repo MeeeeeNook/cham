@@ -6,6 +6,12 @@ import { db, dbUrl, users, workshops, products, posts, comments, reactions, foll
 import { previewDemoCleanup, executeDemoCleanup } from '@/lib/demo-cleanup';
 import { issueBatch, addEvent } from '@/lib/passport';
 import { DEMO_GUIDE_AUTHOR } from '@/lib/demo-guides';
+import { readDemoGuideFiles, seedDemoGuides } from '@/lib/demo-guides-import';
+import { HANOI_TRAVEL_GUIDE_MARKER, HANOI_TRAVEL_GUIDE_SLUGS } from '@/lib/hanoi-travel-guide-release';
+import { HANOI_HERITAGE_MARKER } from '@/lib/hanoi-heritage-data';
+import { EDITORIAL_CORRECTION_MARKER } from '@/lib/demo-editorial-corrections';
+import { LEGACY_EDITORIAL_CORRECTION_MARKER } from '@/lib/demo-legacy-editorial-corrections';
+import { join } from 'node:path';
 import { seedDemo, ORIGINAL_EDITORIAL_MARKER } from '@/lib/demo';
 import { POSTS } from '@/lib/demo-posts';
 import { slugify } from '@/lib/util';
@@ -17,8 +23,8 @@ async function main(){
  // Exact fresh imported editorial identity is protected even when all of its
  // authored, workshop-independent posts still transparently carry demo=true.
  const editorialAuthor=await db.query.users.findFirst({where:eq(users.email,DEMO_GUIDE_AUTHOR.email)});assert(editorialAuthor?.demo&&editorialAuthor.locked&&editorialAuthor.guest);
- const retainedImported=await db.select().from(posts).where(eq(posts.authorId,editorialAuthor.id)).orderBy(posts.id);assert.equal(retainedImported.length,24);assert(retainedImported.every(p=>p.demo&&p.workshopId===null));
- const retainedCovers=await db.select().from(images).where(inArray(images.id,retainedImported.flatMap(p=>p.coverId?[p.coverId]:[]))).orderBy(images.id);assert.equal(retainedCovers.length,18);
+ const retainedImported=await db.select().from(posts).where(eq(posts.authorId,editorialAuthor.id)).orderBy(posts.id);assert.equal(retainedImported.length,27);assert(retainedImported.every(p=>p.demo&&p.workshopId===null));
+ const retainedCovers=await db.select().from(images).where(inArray(images.id,retainedImported.flatMap(p=>p.coverId?[p.coverId]:[]))).orderBy(images.id);assert.equal(retainedCovers.length,21);
  const initial=await previewDemoCleanup();assert.equal(initial.counts.accounts,23);assert.equal(initial.counts.editorialAccountsRetained,1);
  const [retainedEditorial]=await db.insert(posts).values({slug:'qa-retained-factual-editorial',kind:'guide',title:'QA factual editorial',body:'An explicit non-demo test editorial',authorId:editorialAuthor.id,status:'published',demo:false}).returning();
  const [real]=await db.insert(users).values({name:'Real fixture owner',email:'real-fixture@cham.test',passwordHash:'unused'}).returning();
@@ -109,12 +115,19 @@ async function main(){
  const removed=originals[0]; await db.delete(posts).where(eq(posts.id,removed.id));
  const media=()=>db.select().from(images).where(isNull(images.ownerId)).orderBy(images.id);
  const preservedMedia=await media();
- const oldMarkers=await db.select().from(settings).where(inArray(settings.key,[ORIGINAL_EDITORIAL_MARKER,'demo_guides_20261224_v1','demo_guides_20261224_south_v1','demo_community_20261224_v1'])).orderBy(settings.key);
- assert.equal(oldMarkers.length,4);
+ const keepMarkers=[ORIGINAL_EDITORIAL_MARKER,'demo_guides_20261224_v1','demo_guides_20261224_south_v1','demo_community_20261224_v1',HANOI_TRAVEL_GUIDE_MARKER,HANOI_HERITAGE_MARKER,EDITORIAL_CORRECTION_MARKER,LEGACY_EDITORIAL_CORRECTION_MARKER];
+ const oldMarkers=await db.select().from(settings).where(inArray(settings.key,keepMarkers)).orderBy(settings.key);
+ assert.equal(oldMarkers.length,8);
+ const hanoi=await readDemoGuideFiles([join(process.cwd(),'docs/demo-guides/hanoi-travel.json')]);
+ await db.delete(posts).where(eq(posts.slug,HANOI_TRAVEL_GUIDE_SLUGS[0]));
+ const remainingImported=await db.select().from(posts).where(eq(posts.authorId,editorialAuthor.id)).orderBy(posts.id);
  await seedDemo();
  assert.deepEqual(await db.select().from(posts).where(inArray(posts.slug,slugs)).orderBy(posts.slug),originals.slice(1));
  assert.deepEqual(await media(),preservedMedia);
- assert.deepEqual(await db.select().from(settings).where(inArray(settings.key,[ORIGINAL_EDITORIAL_MARKER,'demo_guides_20261224_v1','demo_guides_20261224_south_v1','demo_community_20261224_v1'])).orderBy(settings.key),oldMarkers);
+ assert.equal((await seedDemoGuides(hanoi,{automatic:true,hanoiTravelRelease:true})).inserted.length,0);
+ assert.deepEqual(await db.select().from(posts).where(eq(posts.authorId,editorialAuthor.id)).orderBy(posts.id),remainingImported);
+ assert.deepEqual(await db.select().from(images).where(inArray(images.id,retainedCovers.map(i=>i.id))).orderBy(images.id),retainedCovers);
+ assert.deepEqual(await db.select().from(settings).where(inArray(settings.key,keepMarkers)).orderBy(settings.key),oldMarkers);
  console.log('PASS explicit demo reseed keeps existing editorial records and all editorial media unchanged, does not resurrect deliberately removed guide or alter release markers');
 }
 main().then(()=>process.exit(0),e=>{console.error(e);process.exit(1)});

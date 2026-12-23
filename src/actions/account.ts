@@ -1,0 +1,168 @@
+'use server';
+import { and, count, eq, gt, isNull, ne, or } from 'drizzle-orm';
+import { redirect } from 'next/navigation';
+import { db, members, passports, passwordResets, sessions, users, workshops } from '@/db';
+import { act } from '@/lib/act';
+import { actUser, clientIp, endSession, getSession, origin, safeNext, startSession } from '@/lib/auth';
+import { clearLimit, guard } from '@/lib/limit';
+import { mailReady, sendMail } from '@/lib/mail';
+import { admins, notify } from '@/lib/notify';
+import { checkPassword, hashPassword } from '@/lib/password';
+import { normEmail, normPhone, Oops, sha, str, token } from '@/lib/util';
+import { PROVINCES } from '@/lib/format';
+
+function contact(raw: string) {
+  const email = raw.includes('@') ? normEmail(raw) : null;
+  const phone = raw.includes('@') ? null : normPhone(raw);
+  if (!email && !phone) throw new Oops('Số điện thoại hoặc email chưa đúng. Ví dụ: 0912345678.');
+  return { email, phone };
+}
+function newPassword(fd: FormData, key = 'password') {
+  const p = String(fd.get(key) ?? '');
+  if (p.length < 8) throw new Oops('Mật khẩu cần ít nhất 8 ký tự.');
+  if (p.length > 200) throw new Oops('Mật khẩu dài quá.');
+  if (/^(\d)\1+$|^12345678|^password$|^matkhau/i.test(p)) throw new Oops('Mật khẩu này quá dễ đoán. Chọn mật khẩu khác giúp nhé.');
+  return p;
+}
+const dup = (e: unknown) => (e as { code?: string; cause?: { code?: string } })?.cause?.code === '23505' || (e as { code?: string })?.code === '23505';
+
+export const register = act(async (fd) => {
+  const name = str(fd, 'name', 'họ tên', { required: true, min: 2, max: 80 });
+  const c = contact(str(fd, 'contact', 'số điện thoại hoặc email', { required: true }));
+  const pw = newPassword(fd);
+  if (!fd.get('agree')) throw new Oops('Bạn cần đồng ý với điều khoản để tạo tài khoản.');
+  await guard(`reg:${await clientIp()}`, 20, 3600);
+  let id: string;
+  try {
+    [{ id }] = await db.insert(users).values({ name, ...c, passwordHash: await hashPassword(pw) }).returning({ id: users.id });
+  } catch (e) {
+    if (dup(e)) throw new Oops('Số điện thoại hoặc email này đã có tài khoản. Hãy đăng nhập.');
+    throw e;
+  }
+  await startSession(id);
+  redirect(safeNext(fd.get('tiep')));
+});
+
+export const login = act(async (fd) => {
+  const c = contact(str(fd, 'contact', 'số điện thoại hoặc email', { required: true }));
+  const pw = String(fd.get('password') ?? '');
+  const key = `login:${c.email ?? c.phone}`;
+  await guard(`login-ip:${await clientIp()}`, 60, 900);
+  await guard(key, 8, 900, 'Sai mật khẩu quá nhiều lần. Đợi 15 phút rồi thử lại, hoặc đặt lại mật khẩu.');
+  const [u] = await db.select().from(users).where(c.email ? eq(users.email, c.email) : eq(users.phone, c.phone!));
+  // Vẫn băm khi không có tài khoản, để thời gian trả lời không lộ ai đã đăng ký.
+  const ok = u ? await checkPassword(pw, u.passwordHash) : (await hashPassword(pw), false);
+  if (!u || !ok) throw new Oops('Số điện thoại, email hoặc mật khẩu chưa đúng.');
+  if (u.locked) throw new Oops('Tài khoản đang bị khóa. Liên hệ CHẠM để được hỗ trợ.');
+  await clearLimit(key);
+  await startSession(u.id);
+  redirect(safeNext(fd.get('tiep')));
+});
+
+export const logout = act(async () => { await endSession(); redirect('/dang-nhap'); });
+export const logoutOther = act(async (fd) => {
+  const s = await getSession();
+  if (!s) throw new Oops('Phiên đăng nhập đã hết.');
+  const one = String(fd.get('sid') ?? '');
+  await db.delete(sessions).where(and(eq(sessions.userId, s.user.id), ne(sessions.id, s.sid), one ? eq(sessions.id, one) : undefined));
+  return { ok: 'Đã đăng xuất thiết bị khác.' };
+});
+
+export const saveProfile = act(async (fd) => {
+  const u = await actUser();
+  const name = str(fd, 'name', 'họ tên', { required: true, min: 2, max: 80 });
+  const rawPhone = str(fd, 'phone', 'số điện thoại'), rawEmail = str(fd, 'email', 'email');
+  const phone = rawPhone ? normPhone(rawPhone) : null, email = rawEmail ? normEmail(rawEmail) : null;
+  if (rawPhone && !phone) throw new Oops('Số điện thoại chưa đúng. Cần 10 số, bắt đầu bằng 0.');
+  if (rawEmail && !email) throw new Oops('Email chưa đúng.');
+  if (!phone && !email) throw new Oops('Cần giữ lại số điện thoại hoặc email để đăng nhập.');
+  if (phone !== u.phone || email !== u.email) {
+    const [me] = await db.select({ h: users.passwordHash }).from(users).where(eq(users.id, u.id));
+    await guard(`pw:${u.id}`, 10, 900);
+    if (!(await checkPassword(String(fd.get('password') ?? ''), me.h))) throw new Oops('Nhập đúng mật khẩu hiện tại để đổi số điện thoại hoặc email.');
+  }
+  const province = str(fd, 'province', 'tỉnh thành');
+  try {
+    await db.update(users).set({ name, phone, email, address: str(fd, 'address', 'địa chỉ', { max: 200 }) || null, province: PROVINCES.includes(province) ? province : null }).where(eq(users.id, u.id));
+  } catch (e) { if (dup(e)) throw new Oops('Số điện thoại hoặc email này thuộc tài khoản khác.'); throw e; }
+  return { ok: 'Đã lưu.' };
+});
+
+export const changePassword = act(async (fd) => {
+  const u = await actUser();
+  await guard(`pw:${u.id}`, 10, 900);
+  const [me] = await db.select({ h: users.passwordHash }).from(users).where(eq(users.id, u.id));
+  if (!(await checkPassword(String(fd.get('current') ?? ''), me.h))) throw new Oops('Mật khẩu hiện tại chưa đúng.');
+  const h = await hashPassword(newPassword(fd));
+  const s = await getSession();
+  await db.update(users).set({ passwordHash: h }).where(eq(users.id, u.id));
+  await db.delete(sessions).where(and(eq(sessions.userId, u.id), ne(sessions.id, s!.sid)));
+  return { ok: 'Đã đổi mật khẩu. Các thiết bị khác đã được đăng xuất.' };
+});
+
+export const forgot = act(async (fd) => {
+  const c = contact(str(fd, 'contact', 'số điện thoại hoặc email', { required: true }));
+  await guard(`forgot:${await clientIp()}`, 8, 3600);
+  const [u] = await db.select().from(users).where(c.email ? eq(users.email, c.email) : eq(users.phone, c.phone!));
+  if (u && !u.locked) {
+    if (u.email && mailReady()) {
+      const t = token();
+      await db.insert(passwordResets).values({ id: sha(t), userId: u.id, expiresAt: new Date(Date.now() + 3600e3) });
+      await sendMail(u.email, 'Đặt lại mật khẩu CHẠM', `Chào ${u.name},\n\nMở đường dẫn sau trong 1 giờ để đặt mật khẩu mới:\n${await origin()}/dat-lai-mat-khau/${t}\n\nNếu bạn không yêu cầu, hãy bỏ qua email này.`);
+    } else {
+      await guard(`forgot-u:${u.id}`, 3, 86400);
+      await notify(await admins(), { title: 'Có người quên mật khẩu', body: `${u.name} (${u.phone ?? u.email}) cần đường dẫn đặt lại. Hãy gọi xác minh trước khi gửi.`, href: `/quan-tri/nguoi-dung?q=${encodeURIComponent(u.phone ?? u.email ?? '')}` });
+    }
+  }
+  return { ok: mailReady() && c.email ? 'Nếu email này có tài khoản, đường dẫn đặt lại mật khẩu đang được gửi tới. Kiểm tra cả hộp thư rác.' : 'Đã ghi nhận. Nếu tài khoản tồn tại, CHẠM sẽ liên hệ xác minh rồi gửi đường dẫn đặt lại mật khẩu.' };
+});
+
+export const resetPassword = act(async (fd) => {
+  await guard(`reset:${await clientIp()}`, 20, 3600);
+  const pw = await hashPassword(newPassword(fd));
+  const userId = await db.transaction(async (tx) => {
+    const [r] = await tx.update(passwordResets).set({ usedAt: new Date() })
+      .where(and(eq(passwordResets.id, sha(String(fd.get('token') ?? ''))), isNull(passwordResets.usedAt), gt(passwordResets.expiresAt, new Date()))).returning();
+    if (!r) throw new Oops('Đường dẫn này đã hết hạn hoặc đã dùng. Hãy yêu cầu đường dẫn mới.');
+    await tx.update(users).set({ passwordHash: pw }).where(eq(users.id, r.userId));
+    await tx.delete(sessions).where(eq(sessions.userId, r.userId));
+    return r.userId;
+  });
+  await startSession(userId);
+  redirect('/kham-pha');
+});
+
+export const deleteAccount = act(async (fd) => {
+  const u = await actUser();
+  await guard(`pw:${u.id}`, 10, 900);
+  const [me] = await db.select({ h: users.passwordHash }).from(users).where(eq(users.id, u.id));
+  if (!(await checkPassword(String(fd.get('password') ?? ''), me.h))) throw new Oops('Mật khẩu chưa đúng.');
+  const [{ n }] = await db.select({ n: count() }).from(workshops).where(eq(workshops.ownerId, u.id));
+  if (n) throw new Oops('Bạn đang là chủ một cơ sở. Liên hệ CHẠM để chuyển hoặc đóng cơ sở trước.');
+  if (u.role === 'admin') throw new Oops('Tài khoản quản trị không tự xóa được.');
+  await db.transaction(async (tx) => {
+    // Đơn hàng cần giữ cho đối soát, nên xóa thông tin cá nhân thay vì xóa dòng.
+    await tx.update(users).set({ name: 'Tài khoản đã xóa', email: null, phone: null, address: null, province: null, locked: true, passwordHash: 'scrypt$AA==$AA==' }).where(eq(users.id, u.id));
+    await tx.update(passports).set({ ownerId: null }).where(eq(passports.ownerId, u.id));
+    await tx.delete(members).where(eq(members.userId, u.id));
+    await tx.delete(sessions).where(eq(sessions.userId, u.id));
+  });
+  await endSession();
+  redirect('/dang-nhap');
+});
+
+export const setupAdmin = act(async (fd) => {
+  await guard(`setup:${await clientIp()}`, 10, 3600);
+  const want = process.env.SETUP_TOKEN;
+  if (!want || sha(String(fd.get('token') ?? '')) !== sha(want)) throw new Oops('Mã khởi tạo chưa đúng.');
+  const [{ n }] = await db.select({ n: count() }).from(users).where(eq(users.role, 'admin'));
+  if (n) throw new Oops('Đã có quản trị viên. Hãy đăng nhập.');
+  const name = str(fd, 'name', 'họ tên', { required: true, min: 2, max: 80 });
+  const c = contact(str(fd, 'contact', 'số điện thoại hoặc email', { required: true }));
+  const passwordHash = await hashPassword(newPassword(fd));
+  const [has] = await db.select({ id: users.id }).from(users).where(or(c.email ? eq(users.email, c.email) : undefined, c.phone ? eq(users.phone, c.phone) : undefined));
+  const [u] = has ? await db.update(users).set({ role: 'admin', passwordHash }).where(eq(users.id, has.id)).returning({ id: users.id })
+    : await db.insert(users).values({ name, ...c, passwordHash, role: 'admin' }).returning({ id: users.id });
+  await startSession(u.id);
+  redirect('/quan-tri');
+});

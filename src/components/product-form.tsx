@@ -1,0 +1,16 @@
+import { saveProduct } from '@/actions/workshop';
+import { CRAFTS } from '@/lib/format';
+import type { products } from '@/db';
+import { WriteHelp } from './ai';
+import { Field, Form, Images, Select, StepsEditor, Submit } from './client';
+type P = typeof products.$inferSelect & { images: { imageId: string }[] };
+export function ProductForm({ w, craft, artisans, p }: { w: string; craft: string; artisans: { id: string; name: string }[]; p?: P }) {
+  return <div className="pform stack"><Form action={saveProduct} hidden={{ w, ...(p ? { id: p.id } : {}) }} className="stack l">
+    <div className="stack"><Images name="images" max={6} label="Ảnh sản phẩm" initial={p?.images.map((i) => i.imageId)} hint="Ảnh đầu tiên là ảnh trên hộ chiếu. Chụp nơi sáng, thấy rõ cả món." /><Field label="Tên sản phẩm" name="name" defaultValue={p?.name} maxLength={120} /><Select label="Nghề" name="craft" options={CRAFTS} defaultValue={p?.craft ?? craft} /><Field label="Chất liệu" name="materials" defaultValue={p?.materials} placeholder="Ví dụ: đất sét trắng, men tro" maxLength={300} />{artisans.length > 0 && <Select label="Người làm" name="artisan" options={Object.fromEntries(artisans.map((a) => [a.id, a.name]))} empty="Không ghi tên riêng" defaultValue={p?.artisanId ?? ''} />}</div>
+    <div className="stack"><h2>Câu chuyện</h2><WriteHelp w={w} /><Field label="Mô tả ngắn" name="summary" area rows={2} optional voice defaultValue={p?.summary} maxLength={300} /><Field label="Câu chuyện" name="story" area rows={6} optional voice defaultValue={p?.story} maxLength={4000} /></div>
+    <div className="stack"><h2>Bán trên CHẠM</h2><label className="opt"><input type="checkbox" name="forSale" defaultChecked={p?.forSale} /><span><b className="b">Cho phép đặt mua</b><br /><span className="small muted">Hoa hồng 8% trên đơn hoàn tất.</span></span></label><div className="two"><Field label="Giá (đồng)" name="price" inputMode="numeric" defaultValue={p?.price ?? ''} /><Field label="Số lượng còn" name="stock" inputMode="numeric" defaultValue={p?.stock ?? ''} /></div></div>
+    <details className="fold" open={!!p && !!(p.technique || p.steps.length)}><summary>Thông tin thêm cho hộ chiếu</summary><div className="stack"><Field label="Kỹ thuật" name="technique" defaultValue={p?.technique} optional /><div className="two"><Field label="Kích thước" name="dimensions" defaultValue={p?.dimensions} /><Field label="Khối lượng" name="weight" defaultValue={p?.weight} /></div><Field label="Số ngày làm" name="makingDays" inputMode="numeric" defaultValue={p?.makingDays ?? ''} optional /><StepsEditor initial={p?.steps ?? []} /><Field label="Cách bảo quản" name="care" area rows={2} optional voice defaultValue={p?.care} /></div></details>
+    <details className="fold" open={!!p?.nameEn}><summary>Tiếng Anh cho khách nước ngoài</summary><div className="stack"><Field label="Tên tiếng Anh" name="nameEn" defaultValue={p?.nameEn} optional /><Field label="Mô tả tiếng Anh" name="summaryEn" area rows={2} optional defaultValue={p?.summaryEn} maxLength={300} /></div></details>
+    <div className="btns"><Submit className="btn alt" name="go" value="draft">Lưu nháp</Submit><Submit className="btn" name="go" value="active">{p?.status === 'active' ? 'Lưu' : 'Đăng'}</Submit></div>
+  </Form></div>;
+}

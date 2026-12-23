@@ -8,6 +8,7 @@ import { readDemoGuideFiles, seedDemoGuides } from '@/lib/demo-guides-import';
 import { join } from 'node:path';
 import { SHOPS } from '@/lib/demo-data';
 import { recognizeManualDemo } from '@/lib/demo-legacy';
+import { repairDemoProductSafety } from '@/lib/demo-product-safety';
 import { applyLegacyEditorialCorrections } from '@/lib/demo-legacy-editorial-corrections';
 import { applyEditorialCorrections } from '@/lib/demo-editorial-corrections';
 import { seedDemoCommunity } from '@/lib/demo-community-import';
@@ -78,7 +79,7 @@ async function main() {
       const r=await applyLegacyEditorialCorrections();
       console.log(`[đính chính biên tập cũ] Đã cập nhật ${r.updated.length} bài, bỏ qua ${r.skipped.length} bài không khớp hoặc đã cập nhật.`);
     }
-    if(base.length && verified) { await seedApprovedSupplement(); await seedCatalogDemoThumbs(); }
+    if(base.length && verified) { const safe=await repairDemoProductSafety(); console.log("[an toàn mẫu]", safe.updated.length, "sản phẩm;", safe.answers.length, "câu trả lời;", safe.skipped.length, "không khớp."); await seedApprovedSupplement(); await seedCatalogDemoThumbs(); }
     return;
   }
   // Do not revive a removed demo, and do not create demo data by default on

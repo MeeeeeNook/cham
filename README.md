@@ -2,15 +2,19 @@
 
 Ứng dụng web cấp hộ chiếu số cho hàng thủ công Việt Nam. Thiết kế cho điện thoại trước.
 
-- `/` là trang giới thiệu dự án (`public/gioi-thieu.html`).
-- `/kham-pha` là ứng dụng: người mua, cơ sở (`/xuong`), quản trị (`/quan-tri`).
+- `/` là trang chủ cho người mua.
+- `/xuong` là trang giới thiệu và cổng cho chủ cơ sở.
+- `/hoi-dong` là hồ sơ dự án cho hội đồng thi (`public/gioi-thieu.html`).
+- `/kham-pha` là ứng dụng, `/quan-tri` là khu quản trị.
+
+Phần mua bán (giỏ, đơn, hoa hồng) đã gỡ khỏi ứng dụng, dự kiến làm từ 03/2027. Các bảng cũ trong cơ sở dữ liệu vẫn giữ.
 
 ## Có gì
 
 | Người dùng | Việc làm được |
 |---|---|
-| Người mua | Quét QR, chạm NFC, ba màn chào, mọi màn có tiếng Việt và tiếng Anh, xem hộ chiếu, gợi ý món gần về chất liệu và cách làm, tìm và đặt mua, trả tiền khi nhận hoặc VietQR, tủ đồ, tặng lại, đánh giá, báo hàng đáng ngờ, nhận diện bằng ảnh (AI) |
-| Cơ sở | Hồ sơ, nghệ nhân, sản phẩm (nói thành chữ, AI viết giúp), cấp hộ chiếu theo lô, in tem A4, gắn NFC, đơn hàng, thống kê quét, cảnh báo tem bị sao chép, mời thành viên, mua gói |
+| Người mua | Quét QR, chạm NFC, xem hộ chiếu, xem quy trình làm từng bước có ảnh, tìm theo nghề và làng, tủ đồ, tặng lại, báo hàng đáng ngờ, nhận diện bằng ảnh (AI). Mọi màn có tiếng Việt và tiếng Anh |
+| Cơ sở | Bảng điều khiển cho máy tính (thanh bên, bảng, biểu đồ, xem trước khi gõ), dùng được trên điện thoại. Hồ sơ, nghệ nhân, sản phẩm và công đoạn có ảnh, cấp hộ chiếu theo lô, in tem A4, gắn NFC, thống kê quét, cảnh báo tem bị chép, thành viên, gói |
 | Ban quản lý làng | Số liệu tổng hợp của làng tại `/lang`, chỉ xem |
 | Quản trị | Duyệt cơ sở, duyệt và dịch sản phẩm trước khi đăng, xác nhận gói, sổ tay PDF, danh bạ trang, kết nối dịch vụ, cấp chip NFC, xử lý báo cáo, người dùng, làng nghề, dữ liệu mẫu |
 
@@ -40,7 +44,7 @@ Vercel tự build khi đẩy lên nhánh `main`. Lệnh build chạy migration t
 
 ```
 src/db         lược đồ Postgres (Drizzle)
-src/lib        nghiệp vụ: auth, passport (băm, nhật ký, rủi ro), nfc (NTAG 424 DNA), vietqr, orders
+src/lib        nghiệp vụ: auth, passport (băm, nhật ký, rủi ro), nfc (NTAG 424 DNA), vietqr
 src/actions    server action, mỗi hành động tự kiểm tra quyền
 src/app        màn hình
 drizzle        migration SQL. Sửa schema.ts rồi chạy npm run db:generate
@@ -52,7 +56,7 @@ tests          crypto.test.ts (vector chuẩn), e2e.mjs (chạy hết luồng tr
 - **Hộ chiếu không sửa ngầm được.** Khi cấp, nội dung sản phẩm được chụp lại và băm SHA-256. Mỗi sự kiện sau đó nối vào chuỗi băm. Trang hộ chiếu kiểm tra lại mỗi lần mở.
 - **QR** giúp tra hồ sơ nhưng có thể bị chụp lại, nên trang luôn nói rõ điều đó và theo dõi quét ở nhiều nơi.
 - **NFC** dùng chế độ SUN của NTAG 424 DNA: mỗi lần chạm có chữ ký CMAC và bộ đếm tăng dần. Đường dẫn cũ bị từ chối. Tem thử (số bắt đầu bằng FF) dùng cùng thuật toán để trình diễn.
-- **Tiền hàng** đi thẳng vào tài khoản cơ sở. Hệ thống không giữ tiền. Riêng tiền gói của cơ sở được SePay báo về `/api/sepay` để tự bật gói.
+- **Tiền gói** của cơ sở được SePay báo về `/api/sepay` để tự bật gói.
 
 ## Kiểm thử
 

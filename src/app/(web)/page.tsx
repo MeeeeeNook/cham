@@ -8,7 +8,7 @@ export async function generateMetadata() {
   const en = (await getLang()) === 'en';
   return { title: { absolute: en ? 'CHẠM – Tap a craft, meet its maker' : 'CHẠM – Chạm vào món đồ, gặp người làm ra nó' }, description: en ? 'Scan the tag on a Vietnamese handmade piece to see who made it, where and how.' : 'Quét tem trên món đồ thủ công để biết ai làm, ở đâu, bằng gì và có đúng là hàng thật không.' };
 }
-/** Trang chủ, viết cho người đang cầm món đồ trên tay. Chuyện làm ăn nằm ở /cho-co-so, chuyện cuộc thi ở /hoi-dong. */
+/** Trang chủ, viết cho người đang cầm món đồ trên tay. Chuyện làm ăn nằm ở /xuong, chuyện cuộc thi ở /hoi-dong. */
 export default async function Home() {
   const { t } = await getF();
   const Say = ({ k, icon, h, p }: { k: string; icon: string; h: string; p: string }) => <div className="scr"><div className={`verdict ${k}`}><span className="mk"><Icon n={icon} /></span><div><b>{h}</b>{p}</div></div></div>;
@@ -33,6 +33,6 @@ export default async function Home() {
       <li><h3>{t('Biết cách giữ gìn', 'Know how to care for it')}</h3><p>{t('Hộ chiếu có lời dặn bảo quản, sửa chữa của chính người làm.', 'The passport carries care and repair advice from the maker.')}</p></li></ul>
       <div className="w-acts"><Link className="btn alt" href="/dang-ky">{t('Tạo tài khoản miễn phí', 'Create a free account')}</Link></div></div></section>
 
-    <section className="sec w-in last"><h2>{t('Có món nào quanh bạn mang tem CHẠM không?', 'Is there a CHẠM tag near you?')}</h2><div className="w-acts"><Link className="btn" href="/quet"><Icon n="scan" />{t('Quét thử', 'Scan it')}</Link></div><p className="muted" style={{ marginTop: 28 }}>{t('Bạn làm nghề thủ công? ', 'Do you make crafts? ')}<Link className="link" href="/cho-co-so">{t('Xem trang cho chủ cơ sở', 'See the workshop page')}</Link></p></section>
+    <section className="sec w-in last"><h2>{t('Có món nào quanh bạn mang tem CHẠM không?', 'Is there a CHẠM tag near you?')}</h2><div className="w-acts"><Link className="btn" href="/quet"><Icon n="scan" />{t('Quét thử', 'Scan it')}</Link></div><p className="muted" style={{ marginTop: 28 }}>{t('Bạn làm nghề thủ công? ', 'Do you make crafts? ')}<Link className="link" href="/xuong">{t('Xem trang cho chủ cơ sở', 'See the workshop page')}</Link></p></section>
   </main><WebFoot /></div>;
 }

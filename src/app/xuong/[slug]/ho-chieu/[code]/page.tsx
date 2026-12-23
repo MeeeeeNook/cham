@@ -8,7 +8,7 @@ import { NfcReader } from '@/components/nfc-reader';
 import { Bar, Kv, Qr, Thumb } from '@/components/ui';
 import { db, passports, scans } from '@/db';
 import { pageWorkshop } from '@/lib/auth';
-import { day, EVENT, num, when } from '@/lib/format';
+import { cityName, day, EVENT, num, when } from '@/lib/format';
 import { cleanCode, planOf, riskOf, showCode, siteUrl } from '@/lib/passport';
 export const metadata = { title: 'Hộ chiếu' };
 export default async function Page({ params }: { params: Promise<{ slug: string; code: string }> }) {
@@ -27,7 +27,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string;
       {!p.tag && p.status === 'active' && (plan.nfc ? <Sheet title="Gắn tem NFC chống giả" trigger="Gắn tem NFC chống giả"><p>Dùng chip CHẠM đã cấp cho cơ sở. Số chip gồm 14 ký tự, in trên cuộn tem.</p><Form action={attachNfc} hidden={{ w: slug, id: p.id }}><Field label="Số chip" name="uid" autoCapitalize="characters" autoComplete="off" placeholder="04 A1 B2 C3 D4 E5 F6" /><NfcReader /><Submit>Gắn vào hộ chiếu này</Submit></Form></Sheet> : <Link className="btn alt" href={`/xuong/${slug}/goi`}>Nâng gói để gắn tem NFC</Link>)}
       {p.status === 'active' && <NfcWriter url={`${await siteUrl()}/p/${p.code}`} />}
       {isOwner && (p.status === 'active' ? <Sheet title="Thu hồi hộ chiếu?" trigger="Thu hồi" className="btn bad"><p>Ai quét tem cũng sẽ thấy cảnh báo và lý do bạn ghi.</p><Form action={recall} hidden={{ w: slug, id: p.id, to: 'recalled' }}><Field label="Lý do" name="note" area rows={3} placeholder="Ví dụ: tem bị mất trước khi dán" /><Submit className="btn bad full">Thu hồi</Submit></Form></Sheet> : <ActButton action={recall} hidden={{ w: slug, id: p.id, to: 'active' }} className="btn alt full">Khôi phục hộ chiếu</ActButton>)}</div>
-    {cities.length > 0 && <section className="stack"><h2>Nơi đã quét</h2><div className="card"><Kv rows={cities.map((c) => [c.city, `${num(c.n)} lượt`])} /></div></section>}
+    {cities.length > 0 && <section className="stack"><h2>Nơi đã quét</h2><div className="card"><Kv rows={cities.map((c) => [cityName(c.city), `${num(c.n)} lượt`])} /></div></section>}
     <section className="stack"><h2>Nhật ký</h2><div className="card"><ol className="trail">{p.events.map((e) => <li key={e.id}><div><b className="b">{EVENT[e.type]}</b><p className="small muted">{when(e.at)}{e.detail ? `. ${e.detail}` : ''}</p></div></li>)}</ol></div></section>
   </div></main>;
 }

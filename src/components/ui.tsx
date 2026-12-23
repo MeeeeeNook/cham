@@ -18,15 +18,15 @@ export function Photo({ id, craft, alt = '', eager }: { id?: string | null; craf
   return <span style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: 'var(--cham-l)', background: 'var(--wash)' }}><Icon n="box" s={30} /></span>;
 }
 export const Thumb = (p: { id?: string | null; craft: string }) => <span className="thumb"><Photo {...p} /></span>;
-export type CardProduct = { id: string; name: string; nameEn: string; craft: string; price: number | null; forSale: boolean; stock: number; images: { imageId: string }[]; workshop: { name: string; province: string; demo: boolean } };
+export type CardProduct = { id: string; name: string; nameEn: string; craft: string; steps?: { title: string }[]; images: { imageId: string }[]; workshop: { name: string; province: string; demo: boolean } };
 export async function ProductCard({ p }: { p: CardProduct }) {
-  const { t, c, money } = await getF();
+  const { t, c } = await getF();
   return (
     <Link className="prod" href={`/san-pham/${p.id}`}>
       <span className="ph"><Photo id={p.images[0]?.imageId} craft={p.craft} alt={c(p.name, p.nameEn)} /></span>
       <h3>{c(p.name, p.nameEn)}</h3>
       <span className="small muted">{p.workshop.name}{p.workshop.demo ? t(' (mẫu)', ' (sample)') : ''}</span>
-      <span className="b num">{!p.forSale || p.price == null ? t('Chỉ trưng bày', 'Display only') : p.stock > 0 ? money(p.price) : t(`${money(p.price)}, hết hàng`, `${money(p.price)}, sold out`)}</span>
+      {!!p.steps?.length && <span className="small muted">{t(`${p.steps.length} công đoạn`, `${p.steps.length} steps`)}</span>}
     </Link>
   );
 }

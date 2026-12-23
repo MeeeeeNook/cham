@@ -154,7 +154,7 @@ export async function shrink(file: File, max = 1400): Promise<Blob> {
     return await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('toBlob'))), 'image/jpeg', 0.82));
   } finally { URL.revokeObjectURL(url); }
 }
-export function Images({ name, initial = [], max = 6, label, hint }: { name: string; initial?: string[]; max?: number; label: string; hint?: string }) {
+export function Images({ name, initial = [], max = 6, label, hint, keep }: { name: string; initial?: string[]; max?: number; label: string; hint?: string; keep?: boolean }) {
   const { t } = useF();
   const [ids, setIds] = useState(initial);
   const [busy, setBusy] = useState(0);
@@ -175,10 +175,10 @@ export function Images({ name, initial = [], max = 6, label, hint }: { name: str
     }
   }
   return (
-    <div className="field"><span>{label}</span>
+    <div className={keep ? 'shot' : 'field'}>{keep ? !ids.length && <input type="hidden" name={name} value="" /> : <span>{label}</span>}
       <div className="pics">
         {ids.map((id) => <div key={id}><img src={`/anh/${id}`} alt="" /><input type="hidden" name={name} value={id} /><button type="button" className="x" aria-label={t('Bỏ ảnh này', 'Remove this photo')} onClick={() => setIds(ids.filter((x) => x !== id))}>×</button></div>)}
-        {ids.length < max && <label className={`add ${busy ? 'busy' : ''}`}><Icon n="camera" />{busy ? t('Đang tải…', 'Uploading…') : t('Thêm ảnh', 'Add photo')}<input type="file" accept="image/*" multiple={max > 1} className="sr" disabled={busy > 0} onChange={(e) => { add(e.target.files); e.target.value = ''; }} /></label>}
+        {ids.length < max && <label className={`add ${busy ? 'busy' : ''}`}><Icon n="camera" />{busy ? t('Đang tải…', 'Uploading…') : keep ? label : t('Thêm ảnh', 'Add photo')}<input type="file" accept="image/*" multiple={max > 1} className="sr" disabled={busy > 0} onChange={(e) => { add(e.target.files); e.target.value = ''; }} /></label>}
       </div>
       {err && <p className="msg err">{err}</p>}{hint && <small>{hint}</small>}</div>
   );
@@ -199,12 +199,6 @@ export function Share({ title, path, className = 'ic', children }: { title: stri
     await navigator.clipboard?.writeText(url); setDone(true); setTimeout(() => setDone(false), 1800);
   }}>{done ? <span className="small b">{t('Đã chép', 'Copied')}</span> : children ?? <Icon n="share" />}</button>;
 }
-export function Qty({ name = 'qty', max, value = 1 }: { name?: string; max: number; value?: number }) {
-  const { t } = useF();
-  const [n, setN] = useState(value);
-  const set = (v: number) => setN(Math.min(max, Math.max(1, v || 1)));
-  return <span className="stepper"><button type="button" aria-label={t('Bớt', 'Less')} onClick={() => set(n - 1)}>−</button><input name={name} inputMode="numeric" aria-label={t('Số lượng', 'Quantity')} value={n} onChange={(e) => set(parseInt(e.target.value.replace(/\D/g, ''), 10))} /><button type="button" aria-label={t('Thêm', 'More')} onClick={() => set(n + 1)}>+</button></span>;
-}
 export function Tabs({ items, label }: { items: { href: string; icon: string; text: string; main?: boolean; badge?: number; exact?: boolean }[]; label: string }) {
   const path = usePathname();
   return (
@@ -220,14 +214,14 @@ export function ScanPing({ code, k }: { code: string; k?: string }) {
   return null;
 }
 export function Print() { return <button className="btn" type="button" onClick={() => window.print()}>In tem</button>; }
-export function StepsEditor({ initial }: { initial: { title: string; detail: string }[] }) {
-  const [rows, setRows] = useState(() => (initial.length ? initial : [{ title: '', detail: '' }]).map((r, i) => ({ ...r, k: i })));
+export function StepsEditor({ initial }: { initial: { title: string; detail: string; image?: string }[] }) {
+  const [rows, setRows] = useState(() => (initial.length ? initial : [{ title: '', detail: '', image: undefined }]).map((r, i) => ({ ...r, k: i })));
   const next = useRef(rows.length);
   return (
     <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}><legend className="legend" style={{ padding: 0, marginBottom: 6 }}>Các công đoạn <span className="muted" style={{ fontWeight: 400 }}>(không bắt buộc)</span></legend>
       {rows.map((r, i) => <div key={r.k} className="card stack s"><div className="between"><b>Bước {i + 1}</b>{rows.length > 1 && <button type="button" className="link" style={{ background: 'none', border: 0, minHeight: 44 }} onClick={() => setRows(rows.filter((x) => x.k !== r.k))}>Bỏ bước này</button>}</div>
-        <input className="in" name="step_title" defaultValue={r.title} placeholder="Ví dụ: Chuốt gốm trên bàn xoay" aria-label={`Tên bước ${i + 1}`} maxLength={80} /><textarea className="in" name="step_detail" defaultValue={r.detail} rows={2} placeholder="Làm thế nào, mất bao lâu" aria-label={`Mô tả bước ${i + 1}`} maxLength={500} style={{ minHeight: 76 }} /></div>)}
-      {rows.length < 10 && <button type="button" className="btn alt" onClick={() => setRows([...rows, { title: '', detail: '', k: next.current++ }])}><Icon n="plus" s={20} />Thêm bước</button>}
+        <div className="stepx"><Images name="step_image" max={1} keep label="Ảnh bước này" initial={r.image ? [r.image] : []} /><div className="stack s"><input className="in" name="step_title" defaultValue={r.title} placeholder="Ví dụ: Chuốt gốm trên bàn xoay" aria-label={`Tên bước ${i + 1}`} maxLength={80} /><textarea className="in" name="step_detail" defaultValue={r.detail} rows={2} placeholder="Làm thế nào, mất bao lâu" aria-label={`Mô tả bước ${i + 1}`} maxLength={500} style={{ minHeight: 76 }} /></div></div></div>)}
+      {rows.length < 10 && <button type="button" className="btn alt" onClick={() => setRows([...rows, { title: '', detail: '', image: undefined, k: next.current++ }])}><Icon n="plus" s={20} />Thêm bước</button>}
     </fieldset>
   );
 }

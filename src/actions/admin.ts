@@ -25,7 +25,7 @@ export const reviewWorkshop = act(async (fd) => {
   const note = str(fd, 'note', 'lý do', { max: 500, required: to !== 'approved' });
   const [w] = await db.update(workshops).set({ status: to, reviewNote: note || null }).where(eq(workshops.id, mustId(fd))).returning();
   const title = { approved: `${w.name} đã được duyệt`, rejected: `Hồ sơ ${w.name} cần sửa`, suspended: `${w.name} bị tạm khóa` }[to];
-  await notify(await staffOf(w.id), { title, body: note || 'Bạn có thể cấp hộ chiếu và bán hàng từ bây giờ.', href: `/xuong/${w.slug}` });
+  await notify(await staffOf(w.id), { title, body: note || 'Bạn có thể cấp hộ chiếu và in tem từ bây giờ.', href: `/xuong/${w.slug}` });
   return { ok: 'Đã lưu và báo cho cơ sở.' };
 });
 export const decidePlan = act(async (fd) => {

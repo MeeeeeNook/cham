@@ -894,6 +894,10 @@ p,dd,li{text-wrap:pretty}
 .tc .sc2{font-size:13px;color:var(--ink3);margin-top:6px;line-height:1.45}
 .tc p{font-size:14.5px;color:var(--ink2);line-height:1.55;margin-top:12px;padding-top:12px;border-top:1px solid var(--rule2)}
 @media(max-width:1000px){.tmg{grid-template-columns:1fr 1fr}.tmTop{grid-template-columns:1fr;gap:14px}}@media(max-width:560px){.tmg{grid-template-columns:1fr}}
+.mktT{display:grid;grid-template-columns:1fr 1fr;gap:20px 64px;align-items:end;margin-bottom:40px}.mktT p{color:var(--ink2)}
+.mktG{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:18px;padding:28px;border:2px dashed var(--cham4);border-radius:24px}.mktG .soon{position:absolute;top:-16px;left:28px;background:var(--son);color:#fff;font-weight:600;font-size:14px;padding:5px 14px;border-radius:8px}
+.mktG figure{background:var(--card);border-radius:16px;overflow:hidden;opacity:.86}.mktG img{width:100%;aspect-ratio:1;object-fit:cover;display:block}.mktG figcaption{padding:14px 16px 16px;display:grid;gap:2px}.mktG span{font-size:14px;color:var(--ink3)}.mktG i{font-style:normal;font-weight:700;margin-top:4px}
+@media(max-width:860px){.mktT{grid-template-columns:1fr}.mktG{grid-template-columns:1fr 1fr;padding:22px 14px 14px;gap:12px}}
 </style>
 </head>
 <body>
@@ -905,7 +909,7 @@ p,dd,li{text-wrap:pretty}
   <a class="brand" href="#top"><span id="sealNav"></span><b>CHẠM</b></a>
   <div class="links" id="links"><a href="#tom-tat">Tóm tắt</a><a href="#van-de">Vấn đề</a><a href="#cho-ai">Khách hàng</a><a href="#thi-truong">Thị trường</a><a href="#tai-chinh">Tài chính</a><a href="#doi-ngu">Đội ngũ</a><a href="#video">Video</a><a href="#hoi-dap">Hỏi đáp</a></div>
   <a class="navbtn" href="/kham-pha">Mở ứng dụng</a><button class="mnu" id="mnu" type="button" aria-label="Mở menu" aria-expanded="false" aria-controls="msheet"><i></i><i></i></button>
-</div><div class="msheet" id="msheet" hidden><a href="/kham-pha">Mở ứng dụng</a><a href="/">Trang cho người mua</a><a href="/cho-co-so">Trang cho chủ cơ sở</a><a href="#tom-tat">Tóm tắt</a><a href="#van-de">Vấn đề</a><a href="#cho-ai">Khách hàng</a><a href="#thi-truong">Thị trường</a><a href="#bang-gia">Bảng giá</a><a href="#tai-chinh">Tài chính</a><a href="#tac-dong">Tác động</a><a href="#lo-trinh">Lộ trình</a><a href="#doi-ngu">Đội ngũ</a><a href="#video">Video</a><a href="#hoi-dap">Hỏi đáp</a></div></nav>
+</div><div class="msheet" id="msheet" hidden><a href="/kham-pha">Mở ứng dụng</a><a href="/">Trang cho người mua</a><a href="/xuong">Trang cho chủ cơ sở</a><a href="#tom-tat">Tóm tắt</a><a href="#van-de">Vấn đề</a><a href="#cho-ai">Khách hàng</a><a href="#thi-truong">Thị trường</a><a href="#bang-gia">Bảng giá</a><a href="#tai-chinh">Tài chính</a><a href="#tac-dong">Tác động</a><a href="#lo-trinh">Lộ trình</a><a href="#doi-ngu">Đội ngũ</a><a href="#video">Video</a><a href="#hoi-dap">Hỏi đáp</a></div></nav>
 
 
 
@@ -948,7 +952,7 @@ p,dd,li{text-wrap:pretty}
   <div class="ch" data-v="pass" data-k="gom"><div class="chi"><span class="cn">3 / 5</span><h2>Lớp 2. Hộ chiếu số</h2><p>Nguồn thu chính của dự án. Mỗi sản phẩm có một hồ sơ riêng, khóa sau khi cấp, có bản tiếng Anh. Cấu trúc dữ liệu được thiết kế để ánh xạ sang mã của Nền tảng quốc gia và hộ chiếu sản phẩm số của EU khi hai bên mở kết nối.</p>
    <div class="qrshow"><div class="q" id="qrShow"></div><p><b>Quét bằng điện thoại thật</b>Mở camera và quét mã này, hộ chiếu của chiếc bình gốm sẽ mở trên máy bạn.</p></div></div></div>
   <div class="ch" data-v="verify"><div class="chi"><span class="cn">4 / 5</span><h2>Tem NFC mã động</h2><p>Tem NFC sinh một mã mới sau mỗi lần chạm. Ai chụp lại hay sao chép tem thì mã cũ bị phát lại và hệ thống báo ngay. Thử bấm “Dùng tem sao chép” trong điện thoại.</p></div></div>
-  <div class="ch" data-v="buy" data-k="tre"><div class="chi"><span class="cn">5 / 5</span><h2>Lớp 3. Chuyển quyền và mua lại</h2><p>Hộ chiếu chuyển sang người mua và đi theo món đồ khi được tặng hoặc bán lại. Khách đã về nước vẫn đặt thêm được từ đúng xưởng. Lớp thương mại dự kiến mở từ tháng 03/2027, sau khi lớp hộ chiếu đã vận hành ổn định.</p></div></div>
+  <div class="ch" data-v="buy" data-k="tre"><div class="chi"><span class="cn">5 / 5</span><h2>Lớp 3. Chuyển quyền sở hữu, và chợ dự kiến</h2><p>Hộ chiếu chuyển sang người mua và đi theo món đồ khi được tặng hoặc bán lại. Màn hình đặt mua bên cạnh chỉ là minh họa. Phần này dự kiến mở từ tháng 03/2027, sau khi lớp hộ chiếu đã vận hành ổn định.</p></div></div>
  </div>
  <div hidden><div id="pl1"></div><div id="pl2"></div><div id="pl3"></div></div>
 </div></section>
@@ -1116,7 +1120,7 @@ p,dd,li{text-wrap:pretty}
  </div>
  <div class="pr">
   <div data-plan="Starter"><div class="nm">Starter</div><div class="p">1,5 tr <small>/ năm</small></div><div class="f">Hộ sản xuất, tổ hợp tác nhỏ</div><ul><li>Tối đa 300 hộ chiếu</li><li>Tem QR bảo mật</li><li>Nhập liệu bằng giọng nói</li></ul></div>
-  <div data-plan="Pro"><div class="nm">Pro</div><div class="p">4,9 tr <small>/ năm</small></div><div class="f">Cơ sở bán cho khách du lịch</div><ul><li>Tối đa 3.000 hộ chiếu</li><li>Tem NFC mã động</li><li>Bán trên CHẠM Market</li><li>Cảnh báo hàng giả</li></ul></div>
+  <div data-plan="Pro"><div class="nm">Pro</div><div class="p">4,9 tr <small>/ năm</small></div><div class="f">Cơ sở bán cho khách du lịch</div><ul><li>Tối đa 3.000 hộ chiếu</li><li>Tem NFC mã động</li><li>Mở bán trên CHẠM Market từ 03/2027</li><li>Cảnh báo hàng giả</li></ul></div>
   <div data-plan="Export"><div class="nm">Export</div><div class="p">15 tr <small>/ năm</small></div><div class="f">Doanh nghiệp xuất khẩu sang EU</div><ul><li>Không giới hạn hộ chiếu</li><li>Xuất dữ liệu theo DPP của EU</li><li>API cho nhà nhập khẩu</li></ul></div>
   <p class="prn">Tem QR cơ sở tự in đã nằm trong gói. Tem QR vỡ do CHẠM in sẵn từ 1.500 đ, tem NFC từ 8.000 đ, tính riêng. Địa phương có thể đặt gói số hóa trọn làng.</p>
  </div>
@@ -1177,6 +1181,15 @@ p,dd,li{text-wrap:pretty}
  </div>
 </div></section>
 
+<section id="market" class="mkt"><div class="wrap">
+ <div class="mktT"><h2>Bước tiếp theo: CHẠM Market</h2><p>Khi đủ xưởng và đủ tem ngoài thị trường, khách quét tem có thể đặt thêm từ chính xưởng làm ra món đồ. Dự kiến mở từ tháng 03/2027, thu 8% trên đơn hoàn tất. Hình dưới là minh họa, ứng dụng hiện tại chưa bán hàng.</p></div>
+ <div class="mktG" aria-label="Hình minh họa giao diện CHẠM Market"><span class="soon">Minh họa, dự kiến 03/2027</span>
+  <figure><img src="/mau/binh-1.jpg" alt="" loading="lazy"><figcaption><b>Bình gốm men lam vẽ sen</b><span>Bát Tràng, Hà Nội</span><i>680.000 đ</i></figcaption></figure>
+  <figure><img src="/mau/khan-1.jpg" alt="" loading="lazy"><figcaption><b>Khăn lụa vân hoa cúc</b><span>Vạn Phúc, Hà Nội</span><i>420.000 đ</i></figcaption></figure>
+  <figure><img src="/mau/gio-1.jpg" alt="" loading="lazy"><figcaption><b>Giỏ mây đan tay</b><span>Phú Vinh, Hà Nội</span><i>260.000 đ</i></figcaption></figure>
+  <figure><img src="/mau/hop-1.jpg" alt="" loading="lazy"><figcaption><b>Hộp sơn mài cẩn trứng</b><span>Hạ Thái, Hà Nội</span><i>1.150.000 đ</i></figcaption></figure></div>
+</div></section>
+
 <section id="doi-ngu" class="tm"><div class="wrap">
  <div class="tmTop"><h2>Đội ngũ thực hiện</h2><p>Kinh tế đối ngoại, thương mại điện tử, ngôn ngữ và quản trị quốc tế: bốn năng lực mà một nền tảng đưa hàng thủ công Việt ra thế giới cần có.</p></div>
  <div class="tmg">
@@ -1232,7 +1245,7 @@ p,dd,li{text-wrap:pretty}
  <footer><div class="cols">
   <div><div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span id="sealFoot"></span><b style="font-family:var(--disp);font-size:22px;color:#fff;font-weight:800">CHẠM</b></div>
    Hộ chiếu số cho hàng thủ công Việt Nam. Dự án dự thi SV.STARTUP lần IX, Trường Đại học Ngoại thương.<br><br>Tên nghệ nhân, mã sản phẩm và số liệu bảng điều khiển là dữ liệu minh họa.</div>
-  <div><div class="fh">Sản phẩm</div><a href="/">Trang cho người mua</a><a href="/cho-co-so">Trang cho chủ cơ sở</a><a href="/kham-pha">Ứng dụng</a><a href="#cach-lam">Bản mô phỏng</a></div>
+  <div><div class="fh">Sản phẩm</div><a href="/">Trang cho người mua</a><a href="/xuong">Trang cho chủ cơ sở</a><a href="/kham-pha">Ứng dụng</a><a href="#cach-lam">Bản mô phỏng</a></div>
   <div><div class="fh">Dự án</div><a href="#van-de">Vấn đề</a><a href="#truoc-sau">Trước và sau</a><a href="#bang-gia">Bảng giá</a><a href="#lo-trinh">Lộ trình</a><a href="#doi-ngu">Đội ngũ</a><a href="#hoi-dap">Hỏi đáp</a><a href="#video">Video</a></div>
  </div>
  <div class="srcs"><div class="fh">Nguồn số liệu</div><p>Bộ Công Thương và Hiệp hội Làng nghề Việt Nam (số làng nghề, cơ sở, lao động, kim ngạch xuất khẩu 2025). Ban Chỉ đạo 389 quốc gia, qua VOV (hàng giả 6 tháng đầu năm 2026). BCG, qua CafeF (chi tiêu mua sắm của khách quốc tế). Nghị định 372/2026/NĐ-CP. Quy định (EU) 2024/1781 về thiết kế sinh thái (ESPR). Số liệu thị trường, tài chính và tác động là ước tính của nhóm trong đề án dự thi.</p></div>

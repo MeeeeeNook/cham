@@ -31,7 +31,7 @@ export const PROVINCES = ['An Giang', 'Bắc Ninh', 'Cà Mau', 'Cao Bằng', 'C�
 
 export const FREE_PASSPORTS = 10;
 export const PLANS = {
-  starter: { name: 'Starter', price: 1_500_000, limit: 300, nfc: false, exportData: false, who: 'Hộ sản xuất, tổ hợp tác nhỏ', has: ['Tối đa 300 hộ chiếu mỗi năm', 'Tem QR và mã sở hữu', 'Bán hàng trên CHẠM'] },
+  starter: { name: 'Starter', price: 1_500_000, limit: 300, nfc: false, exportData: false, who: 'Hộ sản xuất, tổ hợp tác nhỏ', has: ['Tối đa 300 hộ chiếu mỗi năm', 'Tem QR và mã sở hữu', 'Trang giới thiệu xưởng, có tiếng Anh'] },
   pro: { name: 'Pro', price: 4_900_000, limit: 3000, nfc: true, exportData: false, who: 'Cơ sở bán cho khách du lịch', has: ['Tối đa 3.000 hộ chiếu mỗi năm', 'Gắn tem NFC mã động', 'Cảnh báo tem bị sao chép'] },
   export: { name: 'Export', price: 15_000_000, limit: 1_000_000, nfc: true, exportData: true, who: 'Doanh nghiệp xuất khẩu', has: ['Không giới hạn hộ chiếu', 'Hồ sơ song ngữ Việt, Anh', 'Tệp dữ liệu máy đọc được cho nhà nhập khẩu'] },
 } as const;
@@ -39,3 +39,6 @@ export type Plan = keyof typeof PLANS;
 export const isPlan = (k: string): k is Plan => k in PLANS;
 export const COMMISSION = 0.08;
 export const MAX_BATCH = 500;
+const CITY: Record<string, string> = { Hanoi: 'Hà Nội', 'Ho Chi Minh City': 'TP. Hồ Chí Minh', 'Da Nang': 'Đà Nẵng', Hue: 'Huế', Haiphong: 'Hải Phòng', 'Hai Phong': 'Hải Phòng', 'Can Tho': 'Cần Thơ', 'Nha Trang': 'Nha Trang', 'Hoi An': 'Hội An', 'Da Lat': 'Đà Lạt', 'Bac Ninh': 'Bắc Ninh', 'Ninh Binh': 'Ninh Bình', 'Vung Tau': 'Vũng Tàu', 'Ha Long': 'Hạ Long', 'Thai Nguyen': 'Thái Nguyên', Vinh: 'Vinh', 'Thanh Hoa': 'Thanh Hóa' };
+/** Tên thành phố từ địa chỉ mạng viết không dấu, đổi về cách viết quen thuộc. */
+export const cityName = (c: string | null) => (c ? CITY[c] ?? c : 'Không rõ');

@@ -7,12 +7,10 @@ import { actUser, actWorkshop } from '@/lib/auth';
 import { isCraft, isPlan, PLANS, PROVINCES, today } from '@/lib/format';
 import { guard } from '@/lib/limit';
 import { admins, notify } from '@/lib/notify';
-import { cancel, finish, move } from '@/lib/orders';
 import { addEvent, issueBatch, planOf } from '@/lib/passport';
 import { attachTag, cleanUid } from '@/lib/tag';
 import { L } from '@/lib/fmt';
 import { code, int, isId, mustId, normPhone, Oops, sha, slugify, str, token, uid } from '@/lib/util';
-import { BANKS } from '@/lib/vietqr';
 
 /* ---------- Hồ sơ cơ sở ---------- */
 async function profile(fd: FormData) {
@@ -56,17 +54,6 @@ export const saveWorkshop = act(async (fd) => {
   if (again) await notify(await admins(), { title: 'Cơ sở gửi lại hồ sơ', body: p.name, href: '/quan-tri/co-so' });
   return { ok: again ? 'Đã gửi lại hồ sơ để duyệt.' : 'Đã lưu hồ sơ.' };
 });
-export const saveBank = act(async (fd) => {
-  const { workshop: w } = await actWorkshop(fd, { owner: true });
-  const bankBin = String(fd.get('bank') ?? '');
-  if (!bankBin) { await db.update(workshops).set({ bankBin: null, bankAccount: null, bankHolder: null }).where(eq(workshops.id, w.id)); return { ok: 'Đã bỏ nhận chuyển khoản.' }; }
-  if (!BANKS[bankBin]) throw new Oops('Chọn ngân hàng trong danh sách.');
-  const bankAccount = str(fd, 'account', 'số tài khoản', { required: true }).replace(/\s/g, '');
-  if (!/^[0-9A-Za-z]{6,19}$/.test(bankAccount)) throw new Oops('Số tài khoản chưa đúng.');
-  await db.update(workshops).set({ bankBin, bankAccount, bankHolder: str(fd, 'holder', 'tên chủ tài khoản', { required: true, max: 60 }).toUpperCase() }).where(eq(workshops.id, w.id));
-  return { ok: 'Đã lưu tài khoản nhận tiền.' };
-});
-
 /* ---------- Nghệ nhân, thành viên ---------- */
 export const saveArtisan = act(async (fd) => {
   const { workshop: w } = await actWorkshop(fd);
@@ -118,9 +105,10 @@ export const saveProduct = act(async (fd) => {
   const artisanId = uid(fd, 'artisan');
   if (artisanId && !(await db.select({ id: artisans.id }).from(artisans).where(and(eq(artisans.id, artisanId), eq(artisans.workshopId, w.id)))).length) throw new Oops('Nghệ nhân không thuộc cơ sở này.');
   const titles = fd.getAll('step_title').map((s) => String(s).trim()), details = fd.getAll('step_detail').map((s) => String(s).trim());
-  const steps = titles.map((title, i) => ({ title: (title || details[i]?.slice(0, 40) || '').slice(0, 80), detail: (details[i] ?? '').slice(0, 500) })).filter((s) => s.title).slice(0, 10);
-  const forSale = fd.get('forSale') === 'on';
-  const price = int(fd, 'price', 'giá bán', { min: 1000, max: 1_000_000_000 });
+  const shots = fd.getAll('step_image').map(String);
+  const steps = titles.map((title, i) => ({ title: (title || details[i]?.slice(0, 40) || '').slice(0, 80), detail: (details[i] ?? '').slice(0, 500), ...(isId(shots[i] ?? '') ? { image: shots[i] } : {}) })).filter((s) => s.title).slice(0, 10);
+  const used = [...new Set(steps.flatMap((s) => s.image ?? []))];
+  if (used.length && (await db.select({ id: images.id }).from(images).where(inArray(images.id, used))).length !== used.length) throw new Oops('Có ảnh công đoạn chưa tải xong. Thử thêm lại ảnh.');
   const status = fd.get('go') === 'draft' ? 'draft' as const : 'pending' as const;
   const v = {
     name: str(fd, 'name', 'tên sản phẩm', { required: true, min: 3, max: 120 }), nameEn: str(fd, 'nameEn', 'tên tiếng Anh', { max: 120 }), craft, artisanId,
@@ -129,10 +117,9 @@ export const saveProduct = act(async (fd) => {
     weight: str(fd, 'weight', 'khối lượng', { max: 60 }), care: str(fd, 'care', 'cách bảo quản', { max: 600 }), makingDays: int(fd, 'makingDays', 'số ngày làm', { max: 3650 }), steps,
     pattern: str(fd, 'pattern', 'hoa văn', { max: 300 }), source: str(fd, 'source', 'nguồn nguyên liệu', { max: 300 }), ocop: int(fd, 'ocop', 'hạng OCOP', { min: 3, max: 5 }),
     storyEn: str(fd, 'storyEn', 'câu chuyện tiếng Anh', { max: 5000 }), materialsEn: str(fd, 'materialsEn', 'chất liệu tiếng Anh', { max: 400 }),
-    price, stock: int(fd, 'stock', 'số lượng', { max: 100_000 }) ?? 0, forSale, status, reviewNote: null, submittedAt: status === 'pending' ? new Date() : null, updatedAt: new Date(),
+    status, reviewNote: null, submittedAt: status === 'pending' ? new Date() : null, updatedAt: new Date(),
   };
   if (status === 'pending' && !pics.length) throw new Oops('Thêm ít nhất một ảnh trước khi gửi duyệt. Hoặc bấm Lưu nháp.');
-  if (forSale && price == null) throw new Oops('Nhập giá bán, hoặc tắt mục bán trên CHẠM.');
   const id = uid(fd, 'id');
   const pid = await db.transaction(async (tx) => {
     let x = id;
@@ -162,12 +149,6 @@ export const setProduct = act(async (fd) => {
   const [r] = await db.update(products).set({ status: to }).where(and(where, eq(products.status, to === 'active' ? 'archived' : 'active'))).returning({ id: products.id });
   if (!r) throw new Oops('Sản phẩm này cần được CHẠM duyệt trước.');
 });
-export const setStock = act(async (fd) => {
-  const { workshop: w } = await actWorkshop(fd);
-  await db.update(products).set({ stock: int(fd, 'stock', 'số lượng', { max: 100_000, required: true })!, price: int(fd, 'price', 'giá bán', { min: 1000, max: 1_000_000_000, required: true }) }).where(and(eq(products.id, mustId(fd)), eq(products.workshopId, w.id)));
-  return { ok: 'Đã cập nhật.' };
-});
-
 /* ---------- Hộ chiếu ---------- */
 export const issue = act(async (fd) => {
   const { workshop: w, user } = await actWorkshop(fd, { approved: true });
@@ -200,50 +181,6 @@ export const attachNfc = act(async (fd) => {
     await attachTag(tx, { uid: u, passport: p, workshopId: w.id, userId: user.id });
   });
   return { ok: 'Đã gắn tem NFC.' };
-});
-
-/* ---------- Đơn hàng ---------- */
-async function theirOrder(fd: FormData, workshopId: string) {
-  const o = await db.query.orders.findFirst({ where: and(eq(orders.id, mustId(fd)), eq(orders.workshopId, workshopId)), with: { items: true } });
-  if (!o) throw new Oops('Không tìm thấy đơn hàng.');
-  return o;
-}
-export const confirmOrder = act(async (fd) => {
-  const { workshop: w } = await actWorkshop(fd), o = await theirOrder(fd, w.id);
-  await db.transaction((tx) => move(tx, o.id, ['pending'], { status: 'confirmed', confirmedAt: new Date() }));
-  await notify([o.buyerId], { title: L(`${w.name} đã nhận đơn ${o.code}`, `${w.name} confirmed order ${o.code}`), body: L('Cơ sở đang chuẩn bị hàng.', 'Your items are being prepared.'), href: `/don/${o.code}` });
-});
-export const markPaid = act(async (fd) => {
-  const { workshop: w } = await actWorkshop(fd), o = await theirOrder(fd, w.id);
-  await db.update(orders).set({ paidAt: new Date() }).where(and(eq(orders.id, o.id), isNull(orders.paidAt)));
-  await notify([o.buyerId], { title: L(`Đã nhận tiền đơn ${o.code}`, `Payment received for order ${o.code}`), href: `/don/${o.code}` });
-});
-export const shipOrder = act(async (fd) => {
-  const { workshop: w, user } = await actWorkshop(fd), o = await theirOrder(fd, w.id);
-  if (o.payment === 'bank' && !o.paidAt) throw new Oops('Đơn chuyển khoản chưa được đánh dấu đã nhận tiền.');
-  const picked = o.items.map((i) => ({ item: i, ids: fd.getAll(`pp_${i.id}`).map(String).filter(isId) }));
-  const all = picked.flatMap((p) => p.ids);
-  if (new Set(all).size !== all.length) throw new Oops('Một hộ chiếu đang được chọn hai lần.');
-  await db.transaction(async (tx) => {
-    await move(tx, o.id, ['confirmed'], { status: 'shipping', shippedAt: new Date(), carrier: str(fd, 'carrier', 'đơn vị giao', { max: 60 }) || null, tracking: str(fd, 'tracking', 'mã vận đơn', { max: 60 }) || null });
-    for (const { item, ids } of picked) for (const id of ids) {
-      const [p] = await tx.update(passports).set({ orderItemId: item.id }).where(and(eq(passports.id, id), eq(passports.workshopId, w.id), eq(passports.productId, item.productId ?? id), eq(passports.status, 'active'), isNull(passports.ownerId), isNull(passports.orderItemId))).returning();
-      if (!p) throw new Oops('Có hộ chiếu vừa được dùng cho đơn khác. Tải lại trang rồi chọn lại.');
-      await addEvent(tx, p, 'shipped', '', user.id);
-    }
-  });
-  await notify([o.buyerId], { title: L(`Đơn ${o.code} đang trên đường giao`, `Order ${o.code} is on its way`), href: `/don/${o.code}` });
-});
-export const finishOrder = act(async (fd) => {
-  const { workshop: w } = await actWorkshop(fd), o = await theirOrder(fd, w.id);
-  await db.transaction((tx) => finish(tx, o.id));
-  await notify([o.buyerId], { title: L(`Đơn ${o.code} đã giao xong`, `Order ${o.code} was delivered`), body: L('Bạn có thể đánh giá sản phẩm.', 'You can now review the products.'), href: `/don/${o.code}` });
-});
-export const cancelOrder = act(async (fd) => {
-  const { workshop: w } = await actWorkshop(fd), o = await theirOrder(fd, w.id);
-  const reason = str(fd, 'reason', 'lý do', { required: true, max: 200 });
-  await db.transaction((tx) => cancel(tx, o.id, ['pending', 'confirmed', 'shipping'], reason));
-  await notify([o.buyerId], { title: L(`Đơn ${o.code} đã bị hủy`, `Order ${o.code} was cancelled`), body: L(reason + (o.paidAt ? ' Cơ sở sẽ hoàn tiền cho bạn.' : ''), reason + (o.paidAt ? ' The workshop will refund you.' : '')), href: `/don/${o.code}` });
 });
 
 /* ---------- Gói ---------- */

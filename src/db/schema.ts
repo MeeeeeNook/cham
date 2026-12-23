@@ -132,7 +132,7 @@ export const artisans = pgTable('artisans', {
 });
 
 /* ---------- Sản phẩm ---------- */
-export type Step = { title: string; detail: string };
+export type Step = { title: string; detail: string; image?: string };
 
 export const products = pgTable('products', {
   id: id(),

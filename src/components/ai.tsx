@@ -54,6 +54,6 @@ export function WriteHelp({ w }: { w: string }) {
   const val = (n: string) => (form()?.elements.namedItem(n) as HTMLInputElement | null)?.value ?? '';
   return <span ref={at} style={{ display: 'contents' }}><Sheet title="Kể cho AI viết giúp" trigger="Nói vài câu, AI viết giúp">
     <p>Món này làm thế nào, có gì khác, ai làm? AI chỉ dùng những gì bạn kể.</p>
-    <Form action={(fd) => { fd.set('name', val('name')); fd.set('craft', val('craft')); return draftText(fd); }} hidden={{ w }} onDone={(r) => { for (const [k, v] of Object.entries(r.data ?? {})) { const el = form()?.elements.namedItem(k) as HTMLInputElement | null; if (el && v) el.value = v; } setDone(true); }}>
+    <Form action={(fd) => { fd.set('name', val('name')); fd.set('craft', val('craft')); return draftText(fd); }} hidden={{ w }} onDone={(r) => { for (const [k, v] of Object.entries(r.data ?? {})) { const el = form()?.elements.namedItem(k) as HTMLInputElement | null; if (el && v) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } } setDone(true); }}>
       <Field label="Lời kể" name="notes" area rows={6} voice placeholder="Bấm micro để nói, hoặc gõ" /><Submit busy="Đang viết…">Viết giúp tôi</Submit>{done && <p className="msg ok">Đã điền vào mô tả ngắn, câu chuyện và phần tiếng Anh. Đóng cửa sổ này rồi đọc lại, sửa cho đúng trước khi đăng.</p>}</Form></Sheet></span>;
 }

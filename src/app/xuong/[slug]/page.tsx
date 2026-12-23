@@ -1,35 +1,48 @@
 import Link from 'next/link';
-import { and, count, desc, eq, gte, inArray, ne } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, lt, ne, sql } from 'drizzle-orm';
 import { Icon } from '@/components/icon';
-import { Bar, Bars, statusKind } from '@/components/ui';
-import { artisans, batches, db, orders, products, scans } from '@/db';
+import { Fresh } from '@/components/portal';
+import { ScanChart } from '@/components/scan-chart';
+import { Bar, Empty, statusKind, Thumb } from '@/components/ui';
+import { artisans, batches, db, passports, products, scans } from '@/db';
 import { pageWorkshop } from '@/lib/auth';
-import { ago, money, num, ORDER_STATUS } from '@/lib/format';
+import { ago, cityName, num, PRODUCT_STATUS } from '@/lib/format';
 import { planOf } from '@/lib/passport';
-import { daysAgo, revenue, scansByDay } from '@/lib/stats';
+import { one, type SP } from '@/lib/query';
+import { daysAgo, scansByDay } from '@/lib/stats';
 export const metadata = { title: 'Tổng quan' };
-export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
-  const { workshop: w } = await pageWorkshop((await params).slug), b = `/xuong/${w.slug}`;
-  const [[bt], [ar], [sent], [live], plan, days, rev, [sc], open] = await Promise.all([
+export default async function Page({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: SP }) {
+  const { workshop: w } = await pageWorkshop((await params).slug), b = `/xuong/${w.slug}`, q = one((await searchParams).ngay), D = q === '7' ? 7 : q === '90' ? 90 : 30;
+  const mine = eq(scans.workshopId, w.id), wh = and(mine, gte(scans.createdAt, daysAgo(D)));
+  const [[bt], [ar], [sent], [live], plan, days, [now], [old], [pp], cities, feed, ps, per, sc] = await Promise.all([
     db.select({ n: count() }).from(batches).where(eq(batches.workshopId, w.id)),
     db.select({ n: count() }).from(artisans).where(eq(artisans.workshopId, w.id)),
     db.select({ n: count() }).from(products).where(and(eq(products.workshopId, w.id), ne(products.status, 'draft'))),
     db.select({ n: count() }).from(products).where(and(eq(products.workshopId, w.id), inArray(products.status, ['active', 'archived']))),
-    planOf(w.id), scansByDay(30, eq(scans.workshopId, w.id)), revenue(w.id, daysAgo(30)),
-    db.select({ n: count() }).from(scans).where(and(eq(scans.workshopId, w.id), gte(scans.createdAt, daysAgo(30)))),
-    db.query.orders.findMany({ where: and(eq(orders.workshopId, w.id), inArray(orders.status, ['pending', 'confirmed'])), orderBy: desc(orders.createdAt), limit: 5 }),
+    planOf(w.id), scansByDay(D, mine),
+    db.select({ n: count(), p: sql<number>`count(distinct ${scans.visitor})::int` }).from(scans).where(wh),
+    db.select({ n: count() }).from(scans).where(and(mine, gte(scans.createdAt, daysAgo(D * 2)), lt(scans.createdAt, daysAgo(D)))),
+    db.select({ n: count(), own: count(passports.ownerId) }).from(passports).where(eq(passports.workshopId, w.id)),
+    db.select({ k: sql<string>`coalesce(${scans.city}, 'Không rõ')`, n: count() }).from(scans).where(wh).groupBy(sql`1`).orderBy(desc(count())).limit(6),
+    db.select({ id: scans.id, at: scans.createdAt, city: scans.city, via: scans.via, code: passports.code, serial: passports.serial, name: products.name }).from(scans).innerJoin(passports, eq(passports.id, scans.passportId)).innerJoin(products, eq(products.id, passports.productId)).where(mine).orderBy(desc(scans.createdAt)).limit(7),
+    db.query.products.findMany({ where: eq(products.workshopId, w.id), orderBy: desc(products.updatedAt), limit: 6, with: { images: { orderBy: (i, { asc }) => asc(i.position), limit: 1 } } }),
+    db.select({ id: passports.productId, n: count() }).from(passports).where(eq(passports.workshopId, w.id)).groupBy(passports.productId),
+    db.select({ id: passports.productId, n: count() }).from(scans).innerJoin(passports, eq(passports.id, scans.passportId)).where(wh).groupBy(passports.productId),
   ]);
-  const todo: [boolean, string, string | null][] = [[true, 'Gửi hồ sơ cơ sở', null], [w.status === 'approved', 'CHẠM gọi xác minh và duyệt', null], [ar.n > 0, 'Thêm người làm nghề', `${b}/nghe-nhan/moi`], [sent.n > 0, 'Gửi sản phẩm đầu tiên', `${b}/san-pham/moi`], [live.n > 0, 'CHẠM duyệt và làm bản tiếng Anh', null], [bt.n > 0, 'Cấp hộ chiếu, in tem', `${b}/ho-chieu/cap`], [!!w.bankAccount, 'Thêm tài khoản nhận tiền', `${b}/ho-so`]];
-  const done = todo.filter(([d]) => d).length, next = todo.find(([d]) => !d);
-  return <main className="page wide"><Bar title={w.name}><Link className="btn alt sm" href="/kham-pha">Chế độ mua</Link></Bar><div className="stack l">
-    {w.status === 'pending' && <p className="msg warn"><b>Hồ sơ đang chờ duyệt</b>Trong lúc chờ, bạn cứ nhập sản phẩm. Cấp hộ chiếu và bán hàng sẽ mở sau khi duyệt.</p>}
+  const todo: [boolean, string, string | null][] = [[true, 'Gửi hồ sơ xưởng', null], [w.status === 'approved', 'CHẠM gọi xác minh và duyệt', null], [ar.n > 0, 'Thêm người làm nghề', `${b}/nghe-nhan/moi`], [sent.n > 0, 'Gửi sản phẩm đầu tiên', `${b}/san-pham/moi`], [live.n > 0, 'CHẠM duyệt và làm bản tiếng Anh', null], [bt.n > 0, 'Cấp hộ chiếu, in tem', `${b}/ho-chieu/cap`]];
+  const done = todo.filter(([d]) => d).length, next = todo.find(([d]) => !d), top = Math.max(1, ...cities.map((c) => c.n));
+  const nPer = new Map(per.map((x) => [x.id, x.n])), nSc = new Map(sc.map((x) => [x.id, x.n])), diff = old.n ? Math.round(((now.n - old.n) / old.n) * 100) : null;
+  return <main className="page wide"><Fresh /><Bar title="Tổng quan"><div className="row dt"><Link className="btn alt sm" href={`${b}/san-pham/moi`}>Thêm sản phẩm</Link>{live.n > 0 && w.status === 'approved' && <Link className="btn sm" href={`${b}/ho-chieu/cap`}>Cấp hộ chiếu</Link>}</div></Bar><div className="stack l">
+    {w.status === 'pending' && <p className="msg warn"><b>Hồ sơ đang chờ duyệt</b>Trong lúc chờ, bạn cứ nhập sản phẩm. Cấp hộ chiếu sẽ mở sau khi duyệt.</p>}
     {w.status === 'rejected' && <Link href={`${b}/ho-so`} className="msg err"><b>Hồ sơ cần sửa</b>{w.reviewNote} Bấm để sửa và gửi lại.</Link>}
     {w.status === 'suspended' && <p className="msg err"><b>Cơ sở đang bị tạm khóa</b>{w.reviewNote}</p>}
-    {next && <section className="stack todo"><div className="between"><h2>Các bước để bán hàng</h2><span className="small muted num">{done} trên {todo.length}</span></div><div className="meter"><i style={{ width: `${(done / todo.length) * 100}%` }} /></div>
-      <div className="list">{todo.map(([d, t, h], i) => { const c = <><span className={`tick ${d ? '' : 'off'}`}>{d ? <Icon n="check" s={17} /> : i + 1}</span><span className={`grow ${d ? 'done' : t === next[1] ? 'b' : ''}`}>{t}</span>{!d && h && <Icon n="next" s={20} />}</>; return !d && h ? <Link key={t} href={h}>{c}</Link> : <div key={t}>{c}</div>; })}</div></section>}
-    {open.length > 0 && <section className="stack"><h2>Đơn cần xử lý</h2><div className="list">{open.map((o) => <Link key={o.id} href={`${b}/don/${o.code}`}><span className="grow"><b className="b">{o.receiver}</b><span className="small muted" style={{ display: 'block' }}>{money(o.total)}, {ago(o.createdAt)}</span></span><span className={`tag ${statusKind(o.status)}`}>{ORDER_STATUS[o.status]}</span></Link>)}</div></section>}
-    <section className="stack"><h2>30 ngày qua</h2><div className="figs"><div className="fig"><b>{num(sc.n)}</b><span>lượt quét tem</span></div><div className="fig"><b>{num(rev.n)}</b><span>đơn hoàn tất</span></div><div className="fig" style={{ gridColumn: 'span 2' }}><b>{money(rev.total)}</b><span>tiền hàng, đã gồm {money(rev.fee)} hoa hồng</span></div></div>
-      <div className="card stack s"><h3>Lượt quét mỗi ngày</h3><Bars data={days} label="Lượt quét mỗi ngày" /><Link className="link small" style={{ padding: '6px 0' }} href={`${b}/thong-ke`}>Xem theo nơi quét và sản phẩm</Link></div></section>
-    <section className="stack"><h2>Gói {plan.name}</h2><Link href={`${b}/goi`} className="card stack"><div className="between"><span>Đã cấp {num(plan.used)}{plan.limit < 1e6 ? ` trên ${num(plan.limit)} hộ chiếu` : ' hộ chiếu'}</span><Icon n="next" s={20} /></div>{plan.limit < 1e6 && <div className="meter"><i style={{ width: `${Math.min(100, (plan.used / plan.limit) * 100)}%` }} /></div>}</Link></section>
+    {next && <section className="panel todo"><div className="between"><h2>Các bước để dán tem đầu tiên</h2><span className="small muted num">{done} trên {todo.length}</span></div><div className="meter"><i style={{ width: `${(done / todo.length) * 100}%` }} /></div>
+      <div className="todo-g">{todo.map(([d, t, h], i) => { const c = <><span className={`tick ${d ? '' : 'off'}`}>{d ? <Icon n="check" s={17} /> : i + 1}</span><span className={`grow ${d ? 'done' : t === next[1] ? 'b' : ''}`}>{t}</span>{!d && h && <Icon n="next" s={20} />}</>; return !d && h ? <Link key={t} href={h}>{c}</Link> : <div key={t}>{c}</div>; })}</div></section>}
+    <div className="kpi"><div><span>Lượt quét</span><b>{num(now.n)}</b><small>{diff === null ? `trong ${D} ngày` : `${diff >= 0 ? 'tăng' : 'giảm'} ${Math.abs(diff)}% so với ${D} ngày trước`}</small></div><div><span>Người quét</span><b>{num(now.p)}</b><small>trong {D} ngày</small></div><div><span>Hộ chiếu đã cấp</span><b>{num(pp.n)}</b><small>{plan.limit < 1e6 ? `gói còn ${num(plan.left)}` : 'không giới hạn'}</small></div><div><span>Món đã có chủ</span><b>{num(pp.own)}</b><small>{pp.n ? `${Math.round((pp.own / pp.n) * 100)}% số tem đã cấp` : 'chưa có tem nào'}</small></div></div>
+    <div className="dash"><section className="panel"><div className="between"><h2>Lượt quét mỗi ngày</h2><div className="segx" role="group" aria-label="Khoảng thời gian">{[7, 30, 90].map((x) => <Link key={x} href={x === 30 ? b : `?ngay=${x}`} scroll={false} aria-current={x === D ? 'true' : undefined}>{x} ngày</Link>)}</div></div><ScanChart key={D} data={days} /></section>
+      <section className="panel"><h2>Khách quét ở đâu</h2>{cities.length ? <ul className="hb">{cities.map((c) => <li key={c.k}><span>{cityName(c.k)}</span><b className="num">{num(c.n)}</b><i style={{ width: `${(c.n / top) * 100}%` }} /></li>)}</ul> : <p className="muted">Có lượt quét đầu tiên là hiện ở đây.</p>}</section></div>
+    <div className="dash"><section className="panel"><div className="between"><h2>Sản phẩm</h2><Link className="link small" href={`${b}/san-pham`}>Xem tất cả</Link></div>
+      {ps.length ? <div className="tb" style={{ '--c': 'minmax(0,1fr) 120px 90px 90px' } as React.CSSProperties}><div className="th"><span>Tên</span><span>Trạng thái</span><span className="r">Tem</span><span className="r">Lượt quét</span></div>{ps.map((p) => <Link key={p.id} href={`${b}/san-pham/${p.id}`}><span className="row"><Thumb id={p.images[0]?.imageId} craft={p.craft} /><b className="b">{p.name}</b></span><span><span className={`tag ${statusKind(p.status)}`}>{PRODUCT_STATUS[p.status]}</span></span><span className="r num" data-l="tem">{num(nPer.get(p.id) ?? 0)}</span><span className="r num" data-l="lượt quét">{num(nSc.get(p.id) ?? 0)}</span></Link>)}</div> : <Empty title="Chưa có sản phẩm" text="Chụp ảnh, nói vài câu về món đồ là đủ để bắt đầu."><Link className="btn" href={`${b}/san-pham/moi`}>Thêm sản phẩm</Link></Empty>}</section>
+      <section className="panel"><h2>Vừa có người quét</h2>{feed.length ? <ul className="feed">{feed.map((f) => <li key={f.id}><Link href={`${b}/ho-chieu/${f.code}`}><b className="b">{f.name}, số {f.serial}</b><span className="small muted">{f.city ? cityName(f.city) : 'Không rõ nơi'}, {f.via === 'nfc' ? 'chạm NFC' : 'quét QR'}, {ago(f.at)}</span></Link></li>)}</ul> : <p className="muted">Trang tự cập nhật khi có khách quét tem.</p>}</section></div>
   </div></main>;
 }

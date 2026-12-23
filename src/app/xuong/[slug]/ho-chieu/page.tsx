@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { Icon } from '@/components/icon';
 import { Bar, Empty, Pager, Thumb } from '@/components/ui';
 import { batches, db, passports } from '@/db';
@@ -15,9 +15,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   let miss = false;
   if (ma) { const [p] = await db.select({ code: passports.code }).from(passports).where(and(eq(passports.workshopId, w.id), eq(passports.code, ma))); if (p) redirect(`${b}/ho-chieu/${p.code}`); miss = true; }
   const [plan, rows] = await Promise.all([planOf(w.id), db.query.batches.findMany({ where: eq(batches.workshopId, w.id), orderBy: desc(batches.createdAt), limit: N + 1, offset: (page - 1) * N, with: { product: { with: { images: { orderBy: (i, { asc }) => asc(i.position), limit: 1 } } } } })]);
-  return <main className="page"><Bar title="Hộ chiếu" /><div className="stack">
-    <Link className="btn" href={`${b}/ho-chieu/cap`}><Icon n="plus" s={22} />Cấp hộ chiếu mới</Link><p className="small muted" style={{ textAlign: 'center' }}>{plan.limit < 1e6 ? `Gói ${plan.name} còn ${num(plan.left)} hộ chiếu` : `Gói ${plan.name}, không giới hạn`}</p>
-    <form className="row"><input className="in grow" name="ma" placeholder="Tìm theo mã 10 ký tự" aria-label="Mã hộ chiếu" autoCapitalize="characters" autoComplete="off" defaultValue={ma} /><button className="btn alt">Tìm</button></form>{miss && <p className="msg warn">Không có hộ chiếu nào của cơ sở mang mã {ma}.</p>}
-    {rows.length ? <><h2 style={{ marginTop: 12 }}>Các lô đã cấp</h2><div className="list">{rows.slice(0, N).map((x) => <Link key={x.id} href={`${b}/ho-chieu/lo/${x.id}`}><Thumb id={x.product.images[0]?.imageId} craft={x.product.craft} /><span className="grow"><b className="b">{x.product.name}</b><span className="small muted" style={{ display: 'block' }}>{x.quantity} chiếc, {day(x.createdAt)}</span></span><Icon n="next" s={20} /></Link>)}</div><Pager page={page} more={rows.length > N} href={(p) => `?trang=${p}`} /></> : <Empty title="Chưa cấp hộ chiếu nào" text="Mỗi món đồ có một mã riêng. Cấp xong là in tem được ngay." />}
+  const ids = rows.map((x) => x.id), per = new Map(ids.length ? (await db.select({ id: passports.batchId, own: count(passports.ownerId), bad: sql<number>`count(*) filter (where ${passports.status} = 'recalled')::int` }).from(passports).where(inArray(passports.batchId, ids)).groupBy(passports.batchId)).map((x) => [x.id, x]) : []);
+  return <main className="page wide"><Bar title="Hộ chiếu, tem"><Link className="btn sm" href={`${b}/ho-chieu/cap`}><Icon n="plus" s={20} />Cấp mới</Link></Bar><div className="stack">
+    <div className="tools"><form className="row"><input className="in grow" name="ma" placeholder="Tìm theo mã 10 ký tự" aria-label="Mã hộ chiếu" autoCapitalize="characters" autoComplete="off" defaultValue={ma} /><button className="btn alt">Tìm</button></form><p className="muted">{plan.limit < 1e6 ? `Gói ${plan.name} còn ${num(plan.left)} hộ chiếu` : `Gói ${plan.name}, không giới hạn`}</p></div>{miss && <p className="msg warn">Không có hộ chiếu nào của cơ sở mang mã {ma}.</p>}
+    {rows.length ? <><div className="panel flat"><div className="tb" style={{ '--c': 'minmax(0,1fr) 120px 90px 110px 110px minmax(0,.6fr)' } as React.CSSProperties}><div className="th"><span>Lô</span><span>Ngày cấp</span><span className="r">Số chiếc</span><span className="r">Đã có chủ</span><span className="r">Đã thu hồi</span><span>Ghi chú</span></div>{rows.slice(0, N).map((x) => <Link key={x.id} href={`${b}/ho-chieu/lo/${x.id}`}><span className="row"><Thumb id={x.product.images[0]?.imageId} craft={x.product.craft} /><b className="b">{x.product.name}</b></span><span className="muted">{day(x.createdAt)}</span><span className="r num" data-l="chiếc">{x.quantity}</span><span className="r num" data-l="có chủ">{per.get(x.id)?.own ?? 0}</span><span className="r num dt">{per.get(x.id)?.bad ?? 0}</span><span className="dt muted">{x.note}</span></Link>)}</div></div><Pager page={page} more={rows.length > N} href={(p) => `?trang=${p}`} /></> : <Empty title="Chưa cấp hộ chiếu nào" text="Mỗi món đồ có một mã riêng. Cấp xong là in tem được ngay." />}
   </div></main>;
 }

@@ -20,6 +20,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--cham-m);outline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pics .add:has(input:focus-visible),.scn label:has(input:focus-visible){outline:3px solid var(--cham-m);outline-offset:3px}
+.skip-link:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.skip-link:focus{position:fixed;top:calc(var(--sat) + 8px);left:8px;right:auto;z-index:1000;padding:12px 18px;background:white;color:var(--cham);border-radius:var(--r);box-shadow:0 2px 8px #0003}
 .muted{color:var(--ink3)} .small{font-size:14px;line-height:1.5} .b{font-weight:600} .num{font-variant-numeric:tabular-nums}
 .pre{white-space:pre-line} .link{color:var(--cham-m);text-decoration:underline;text-underline-offset:3px} .right{text-align:right} .nowrap{white-space:nowrap}
 

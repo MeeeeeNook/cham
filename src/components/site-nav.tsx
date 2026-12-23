@@ -8,7 +8,7 @@ import type { Lang } from '@/lib/fmt';
 export function Pop({ label, children, className = 'pop', title }: { label: ReactNode; children: ReactNode; className?: string; title?: string }) {
   const ref = useRef<HTMLDetailsElement>(null), path = usePathname();
   useEffect(() => { ref.current?.removeAttribute('open'); }, [path]);
-  useEffect(() => { const f = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) ref.current?.removeAttribute('open'); }; document.addEventListener('pointerdown', f); document.addEventListener('keydown', f); return () => { document.removeEventListener('pointerdown', f); document.removeEventListener('keydown', f); }; }, []);
+  useEffect(() => { const f = (e: Event) => { const menu = ref.current; if (!menu?.open) return; if (e instanceof KeyboardEvent) { if (e.key !== 'Escape' || !menu.contains(document.activeElement)) return; e.preventDefault(); menu.open = false; menu.querySelector('summary')?.focus(); } else if (!menu.contains(e.target as Node)) menu.open = false; }; document.addEventListener('pointerdown', f); document.addEventListener('keydown', f); return () => { document.removeEventListener('pointerdown', f); document.removeEventListener('keydown', f); }; }, []);
   return <details ref={ref} className={className}><summary aria-label={title}>{label}</summary><div onClick={() => ref.current?.removeAttribute('open')}>{children}</div></details>;
 }
 export function NavLinks({ items, also = {} }: { items: [string, string][]; also?: Record<string, string[]> }) {

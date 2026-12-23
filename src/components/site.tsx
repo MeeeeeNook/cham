@@ -40,4 +40,4 @@ export async function SiteTabs() {
   return <Tabs label={t('Chính', 'Main')} items={[{ href: '/', icon: 'home', text: t('Trang chủ', 'Home'), exact: true }, { href: '/san-pham', icon: 'store', text: t('Sản phẩm', 'Products') }, { href: '/quet', icon: 'scan', text: t('Quét tem', 'Scan'), main: true }, { href: '/kham-pha', icon: 'grid', text: t('Khám phá', 'Explore') }, { href: '/tu-do', icon: 'box', text: t('Tủ đồ', 'Collection') }]} />;
 }
 /** Khung chung: đầu trang, nội dung, chân trang, thanh nút trên điện thoại. */
-export function Site({ children }: { children: React.ReactNode }) { return <div className="site"><SiteTop /><div className="mainw">{children}</div><SiteFoot /><SiteTabs /></div>; }
+export async function Site({ children }: { children: React.ReactNode }) { const { t } = await getF(); return <div className="site"><a className="skip-link" href="#cham-main-content">{t("Bỏ qua đầu trang, đến nội dung", "Skip to main content")}</a><SiteTop /><div id="cham-main-content" tabIndex={-1} className="mainw">{children}</div><SiteFoot /><SiteTabs /></div>; }

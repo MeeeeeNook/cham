@@ -8,9 +8,9 @@ type D = { name: string; label: string; vi?: string; en?: string; area?: boolean
 /** Một ô tiếng Việt và một ô tiếng Anh cạnh nhau. Tên ô tiếng Anh là tên ô kia thêm "En". */
 export function Duo({ name, label, vi, en, area, rows, max, optional, hint, ph, phEn, voice }: D) {
   const id = useId(), { t } = useF(), ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
-  const cell = (l: 'vi' | 'en') => { const k = l === 'vi' ? name : `${name}En`, p = { id: id + l, name: k, className: 'in', lang: l, defaultValue: (l === 'vi' ? vi : en) ?? '', placeholder: l === 'vi' ? ph : phEn, maxLength: max ? (l === 'vi' ? max : Math.round(max * 1.3)) : undefined, ...(l === 'vi' ? { 'data-tr': k } : { 'data-tren': name }) };
+  const cell = (l: 'vi' | 'en') => { const k = l === 'vi' ? name : `${name}En`, p = { id: id + l, name: k, className: 'in', lang: l, 'aria-describedby': hint ? id + 'h' : undefined, defaultValue: (l === 'vi' ? vi : en) ?? '', placeholder: l === 'vi' ? ph : phEn, maxLength: max ? (l === 'vi' ? max : Math.round(max * 1.3)) : undefined, ...(l === 'vi' ? { 'data-tr': k } : { 'data-tren': name }) };
     return <div className="field"><label htmlFor={id + l} className="legend"><span className="grow">{label}{l === 'vi' && optional && <span className="muted" style={{ fontWeight: 400 }}> {t('(không bắt buộc)', '(optional)')}</span>}</span><span className="lg"><Flag l={l} />{l === 'vi' ? 'Tiếng Việt' : 'English'}</span></label><div className="inwrap">{area ? <textarea {...p} ref={l === 'vi' ? ref : undefined} rows={rows ?? 4} /> : <input {...p} ref={l === 'vi' ? ref : undefined} />}{l === 'vi' && voice && <Voice target={ref as RefObject<(HTMLInputElement & HTMLTextAreaElement) | null>} />}</div></div>; };
-  return <div className="stack s"><div className="duo">{cell('vi')}{cell('en')}</div>{hint && <small className="hint">{hint}</small>}</div>;
+  return <div className="stack s"><div className="duo">{cell('vi')}{cell('en')}</div>{hint && <small id={id + "h"} className="hint">{hint}</small>}</div>;
 }
 /** Dịch giúp những ô tiếng Anh còn trống trong biểu mẫu. Người viết đọc lại rồi mới gửi. */
 export function FillEn() {

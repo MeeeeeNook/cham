@@ -1,7 +1,7 @@
 'use server';
 import { and, count, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
-import { claimRequests, comments, db, follows, images, inquiries, nfcTags, passports, posts, products, reactions, villages, workshops } from '@/db';
+import { claimRequests, comments, db, follows, images, inquiries, nfcTags, passports, posts, products, reactions, users, villages, workshops } from '@/db';
 import { act } from '@/lib/act';
 import { actAdmin, actUser, actWorkshop, clientIp, getUser } from '@/lib/auth';
 import { L } from '@/lib/fmt';
@@ -29,11 +29,22 @@ export const savePost = act(async (fd) => {
   const w = slug ? (await actWorkshop(fd)).workshop : null;
   const [old] = id ? await db.select().from(posts).where(eq(posts.id, id)) : [];
   if (id && !old) throw new Oops(L('Không tìm thấy bài này.', 'We could not find this post.'));
-  const admin = u.role === 'admin' && fd.get('as') === 'cham';
+  const admin = fd.get('as') === 'cham';
+  if (admin) await actAdmin();
+  const adminUpdate = admin && go === 'update';
+  if (go === 'update' && (!admin || !old || slug)) throw new Oops(L('Bạn không sửa được bài này.', 'You cannot edit this post.'));
   if (old && !admin && !(w ? old.workshopId === w.id : old.authorId === u.id && !old.workshopId)) throw new Oops(L('Bạn không sửa được bài này.', 'You cannot edit this post.'));
+  // Admin edit always keeps moderation state; only editorial drafts may be published explicitly.
+  if (admin && old && !adminUpdate) {
+    const [author] = old.authorId ? await db.select({ role: users.role }).from(users).where(eq(users.id, old.authorId)) : [];
+    if (go !== 'send' || old.status !== 'draft' || old.workshopId || old.authorId && author?.role !== 'admin')
+      throw new Oops(L('Dùng nút Lưu thay đổi để sửa bài này.', 'Use Save changes to edit this post.'));
+  }
+  if (admin && old && (String(fd.get('seen')) !== old.updatedAt.toISOString() || String(fd.get('statusSeen')) !== old.status))
+    throw new Oops(L('Bài vừa được sửa hoặc đổi trạng thái. Tải lại trước khi lưu.', 'The post has changed. Reload before saving.'));
   const kind = String(fd.get('kind') ?? ''), craft = String(fd.get('craft') ?? '');
   if (!isKind(kind)) throw new Oops(L('Chọn loại bài viết.', 'Choose a type of post.'));
-  const draft = go === 'draft';
+  const draft = go === 'draft' || adminUpdate && old?.status === 'draft';
   // Bài cộng đồng viết bằng tiếng Anh thì không bắt viết thêm tiếng Việt.
   if (!w && !admin) for (const k of ['title', 'excerpt', 'body']) if (!String(fd.get(k) ?? '').trim() && String(fd.get(`${k}En`) ?? '').trim()) fd.set(k, String(fd.get(`${k}En`)));
   if (!draft && /\[(?:Chú thích ảnh|Caption)\]|^#+ (?:Tên mục|Section title)\s*$|\*\*(?:chữ đậm|bold)\*\*|\]\(https:\/\/\)/m.test(`${fd.get('body')}\n${fd.get('bodyEn')}`)) throw new Oops(L('Bài còn chữ mẫu như “Chú thích ảnh” hoặc “Tên mục”. Thay bằng chữ của bạn hoặc xóa đi.', 'The post still has sample text such as “Caption” or “Section title”. Please replace or remove it.'));
@@ -45,9 +56,21 @@ export const savePost = act(async (fd) => {
     tags: [...new Set(str(fd, 'tags', 'từ khóa', { max: 200 }).split(',').map((x) => x.trim().replace(/^#/, '')).filter(Boolean))].slice(0, 6), updatedAt: new Date(),
   };
   if (v.villageId && !(await db.select({ id: villages.id }).from(villages).where(eq(villages.id, v.villageId))).length) v.villageId = null;
-  if (v.coverId && !(await db.select({ id: images.id }).from(images).where(eq(images.id, v.coverId))).length) v.coverId = null;
+  if (v.coverId && !(await db.select({ id: images.id }).from(images).where(and(eq(images.id, v.coverId), eq(images.secret, false)))).length)
+    throw new Oops(L('Ảnh bìa không hợp lệ. Chọn ảnh khác.', 'Invalid cover photo. Choose another image.'));
   // Bài của xưởng phải có đủ hai thứ tiếng, vì khách nước ngoài đọc cùng một trang.
-  if (!draft && (w || admin) && (!v.titleEn || !v.bodyEn || (v.excerpt && !v.excerptEn))) throw new Oops(L('Bài của xưởng cần đủ tiếng Việt và tiếng Anh trước khi đăng. Bạn có thể Lưu nháp.', 'Workshop posts need both Vietnamese and English before publishing. You can save a draft.'));
+  if (!draft && (w || admin && !adminUpdate) && (!v.titleEn || !v.bodyEn || (v.excerpt && !v.excerptEn))) throw new Oops(L('Bài của xưởng cần đủ tiếng Việt và tiếng Anh trước khi đăng. Bạn có thể Lưu nháp.', 'Workshop posts need both Vietnamese and English before publishing. You can save a draft.'));
+  // Updating a submitted or published post must not republish, reset moderation, or change authorship/URL.
+  if (adminUpdate && old) {
+    await db.transaction(async (tx) => {
+      const [current] = await tx.select().from(posts).where(eq(posts.id, old.id)).for('update');
+      if (!current || current.updatedAt.toISOString() !== old.updatedAt.toISOString() || current.status !== old.status)
+        throw new Oops(L('Bài vừa được sửa hoặc đổi trạng thái. Tải lại trước khi lưu.', 'The post has changed. Reload before saving.'));
+      await tx.update(posts).set(v).where(eq(posts.id, old.id));
+      await log(u.id, 'Sửa bài', v.title, { href: `/quan-tri/noi-dung/${old.id}`, detail: `Giữ trạng thái ${old.status}` }, tx);
+    });
+    redirect(`/quan-tri/noi-dung/${old.id}?luu=1`);
+  }
   if (draft && old?.status === 'published') throw new Oops(L('Bài đang ở trên trang, lưu nháp sẽ làm bài biến mất. Bấm Đăng để cập nhật, hoặc ẩn bài trước nếu muốn sửa lâu.', 'This post is live, so saving it as a draft would take it offline. Submit the update, or hide the post first.'));
   const status = draft ? 'draft' as const : admin ? 'published' as const : 'pending' as const;
   const extra = { status, reviewNote: null, ...(status === 'published' ? { publishedAt: old?.publishedAt ?? new Date() } : {}) };

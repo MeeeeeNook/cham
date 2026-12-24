@@ -71,10 +71,10 @@ export function Form({ action, children, className = 'stack', reset, onDone, hid
     </Busy.Provider>
   );
 }
-export function Submit({ children, className = 'btn full', busy: text, name, value }: { children: ReactNode; className?: string; busy?: string; name?: string; value?: string }) {
+export function Submit({ children, className = 'btn full', busy: text, name, value, disabled }: { children: ReactNode; className?: string; busy?: string; name?: string; value?: string; disabled?: boolean }) {
   const { t } = useF();
   const busy = useContext(Busy);
-  return <button className={className} disabled={busy} name={name} value={value}>{busy ? text ?? t('Đang gửi…', 'Sending…') : children}</button>;
+  return <button className={className} disabled={busy || disabled} name={name} value={value}>{busy ? text ?? t('Đang gửi…', 'Sending…') : children}</button>;
 }
 /** Nút làm một việc. `sure` là câu hỏi lại trước khi làm, `why` thì có thêm ô ghi lý do. */
 export function ActButton({ action, hidden, children, className = 'btn full', label, sure, why }: { action: Action; hidden: Record<string, string>; children: ReactNode; className?: string; label?: string; sure?: string; why?: string }) {
@@ -189,7 +189,7 @@ export const photoError = (e: unknown, t: (a: string, b: string) => string) => {
   if (m === 'broken') return t('Tệp này không phải ảnh, hoặc ảnh bị hỏng. Chọn ảnh JPG hay PNG khác.', 'This file is not a photo, or it is damaged. Pick another JPG or PNG.');
   return e instanceof Error && e.name === 'Error' && m.length > 12 ? m : t('Chưa tải được ảnh. Kiểm tra mạng rồi thử lại.', 'The photo did not upload. Check your connection and try again.');
 };
-export function Images({ name, initial = [], max = 6, label, hint, keep, wide }: { name: string; initial?: string[]; max?: number; label: string; hint?: string; keep?: boolean; wide?: boolean }) {
+export function Images({ name, initial = [], max = 6, label, hint, keep, wide, onUploadingChange }: { name: string; initial?: string[]; max?: number; label: string; hint?: string; keep?: boolean; wide?: boolean; onUploadingChange?: (uploading: boolean) => void }) {
   const { t } = useF();
   const [ids, setIds] = useState(initial);
   const [busy, setBusy] = useState(0);
@@ -199,6 +199,7 @@ export function Images({ name, initial = [], max = 6, label, hint, keep, wide }:
     setErr('');
     const pick = [...files].slice(0, max - ids.length);
     setBusy(pick.length);
+    if (pick.length) onUploadingChange?.(true);
     for (const f of pick) {
       try {
         const r = await fetch('/api/anh', { method: 'POST', body: await shrink(f), headers: { 'Content-Type': 'image/jpeg' } });
@@ -208,6 +209,7 @@ export function Images({ name, initial = [], max = 6, label, hint, keep, wide }:
       } catch (e) { setErr(photoError(e, t)); }
       setBusy((n) => n - 1);
     }
+    onUploadingChange?.(false);
   }
   return (
     <div className={keep ? 'shot' : 'field'}>{keep ? !ids.length && <input type="hidden" name={name} value="" /> : <span>{label}</span>}

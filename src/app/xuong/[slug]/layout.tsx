@@ -2,7 +2,7 @@ import { getF } from '@/lib/lang';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import '../../site.css';
-import { and, count, eq, isNull } from 'drizzle-orm';
+import { and, count, eq, isNull, sql } from 'drizzle-orm';
 import { Portal } from '@/components/portal';
 import { PreviewBar } from '@/components/site';
 import { claimRequests, db, inquiries, notifications } from '@/db';
@@ -12,7 +12,8 @@ import { planOf } from '@/lib/passport';
 export default async function Layout({ children, params }: { children: ReactNode; params: Promise<{ slug: string }> }) {
   const { T, num } = await getF();
   const { workshop: w, user } = await pageWorkshop((await params).slug), b = `/xuong/${w.slug}`;
-  const [plan, [q], [c], [tb]] = await Promise.all([planOf(w.id), db.select({ n: count() }).from(inquiries).where(and(eq(inquiries.workshopId, w.id), eq(inquiries.status, 'new'))), db.select({ n: count() }).from(claimRequests).where(and(eq(claimRequests.workshopId, w.id), eq(claimRequests.status, 'open'))), db.select({ n: count() }).from(notifications).where(and(eq(notifications.userId, user.id), isNull(notifications.readAt)))]);
+  // Xem thử chỉ đếm những gì trang Khách hỏi cho xem, để hai con số khớp nhau.
+  const [plan, [q], [c], [tb]] = await Promise.all([planOf(w.id), db.select({ n: count() }).from(inquiries).where(and(eq(inquiries.workshopId, w.id), eq(inquiries.status, 'new'), user.guest ? eq(inquiries.contact, 'xemthu@cham.test') : undefined)), db.select({ n: count() }).from(claimRequests).where(and(eq(claimRequests.workshopId, w.id), eq(claimRequests.status, 'open'), user.guest ? sql`false` : undefined)), db.select({ n: count() }).from(notifications).where(and(eq(notifications.userId, user.id), isNull(notifications.readAt)))]);
   const home = { href: b, icon: 'home', text: T("Tổng quan"), exact: true }, sp = { href: `${b}/san-pham`, icon: 'box', text: T("Sản phẩm") }, hc = { href: `${b}/ho-chieu`, icon: 'pass', text: T("Hộ chiếu, tem") }, tk = { href: `${b}/thong-ke`, icon: 'chart', text: T("Thống kê") }, kh = { href: `${b}/khach-hoi`, icon: 'chat', text: T("Khách hỏi"), badge: q.n + c.n };
   return <><PreviewBar /><Portal home={b} title={w.name} sub={plan.limit < 1e6 ? T("Gói {0}, còn {1} hộ chiếu", plan.name, num(plan.left)) : T("Gói {0}", plan.name)}
     groups={[{ items: [home, sp, hc, kh, tk] }, { t: T("Nội dung"), items: [{ href: `${b}/ho-so`, icon: 'store', text: T("Trang của xưởng") }, { href: `${b}/nghe-nhan`, icon: 'user', text: T("Nghệ nhân") }, { href: `${b}/bai-viet`, icon: 'order', text: T("Bài viết") }] }, { t: T("Quản lý"), items: [{ href: `${b}/thanh-vien`, icon: 'plus', text: T("Thành viên") }, { href: `${b}/goi`, icon: 'light', text: T("Gói cước") }, { href: '/thong-bao', icon: 'bell', text: T("Thông báo"), badge: tb.n }, { href: `${b}/tro-giup`, icon: 'help', text: T("Cần giúp") }] }]}

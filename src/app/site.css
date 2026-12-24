@@ -139,7 +139,7 @@
 @media(min-width:900px){.vmap{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
 .plan{display:grid;gap:12px;background:var(--wash);border-radius:16px;padding:20px} .plan dl{display:grid;gap:12px;margin:0} .plan dt{font-weight:600;font-size:15px} .plan dd{margin:0;color:var(--ink2)}
 @media(min-width:760px){.plan dl{grid-template-columns:1fr 1fr;gap:16px 28px}}
-.feast{display:grid;gap:0;padding:0;margin:0;list-style:none} .feast li{display:grid;grid-template-columns:104px minmax(0,1fr);gap:4px 18px;padding:18px 0;border-top:1px solid var(--line)} .feast .dt{font:700 24px/1.1 var(--disp);color:var(--cham)} .feast .dt small{display:block;font:400 13.5px/1.4 var(--sans);color:var(--ink3);margin-top:4px}
+.feast{display:grid;gap:0;padding:0;margin:0;list-style:none} .feast li{display:grid;grid-template-columns:104px minmax(0,1fr);gap:4px 18px;padding:18px 0;border-top:1px solid var(--line)} .feast .ngay{font:700 24px/1.1 var(--disp);color:var(--cham)} .feast .ngay small{display:block;font:400 13.5px/1.4 var(--sans);color:var(--ink3);margin-top:4px}
 .ownl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;background:var(--wash);border-radius:14px;padding:14px 16px;font-size:15.5px;color:var(--ink2)} .ownl svg{color:var(--cham);margin-top:2px} .ownl b{color:var(--ink)}
 .hbs{display:grid;gap:16px 34px} .hbs img{width:100%;border-radius:12px;border:1px solid var(--line)} .hbl{list-style:disc;padding-left:20px;margin:0;max-width:46em} .hbl li{margin-bottom:8px}
 @media(min-width:900px){.hbs{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}

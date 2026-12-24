@@ -1,11 +1,12 @@
 import type { NextConfig } from 'next';
+import { MOVED } from './src/lib/moved';
 
 const config: NextConfig = {
   poweredByHeader: false,
   outputFileTracingIncludes: { '/quan-tri/cai-dat': ['./public/mau/*.jpg'] },
   experimental: { serverActions: { bodySizeLimit: '1mb' } },
   async redirects() {
-    return [{ source: '/gioi-thieu.html', destination: '/hoi-dong', permanent: false }, { source: '/bat-dau', destination: '/', permanent: false }, { source: '/quan-tri/so-tay', destination: '/giai-thich-cham.pdf', permanent: false }];
+    return [...Object.entries(MOVED).flatMap(([k, l]) => l.map(([a, b]) => ({ source: `/${k}/${a}`, destination: `/${k}/${b}`, permanent: true }))), { source: '/gioi-thieu.html', destination: '/hoi-dong', permanent: false }, { source: '/bat-dau', destination: '/', permanent: false }, { source: '/quan-tri/so-tay', destination: '/giai-thich-cham.pdf', permanent: false }];
   },
   async headers() {
     return [

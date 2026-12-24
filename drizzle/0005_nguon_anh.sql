@@ -1,0 +1,1 @@
+ALTER TABLE "cham"."images" ADD COLUMN "credit" jsonb;

@@ -14,7 +14,7 @@ import { Crumbs, Photo } from '@/components/ui';
 import { db, favorites, nfcTags, passports, products } from '@/db';
 import { getUser } from '@/lib/auth';
 import { getF } from '@/lib/lang';
-import { makerHref } from '@/lib/shop';
+import { creditsOf, makerHref } from '@/lib/shop';
 import { isId } from '@/lib/util';
 type Props = { params: Promise<{ id: string }> };
 const load = cache((k: string) => db.query.products.findFirst({ where: and(isId(k) ? eq(products.id, k) : eq(products.slug, k), eq(products.status, 'active')), with: { images: { orderBy: (i, { asc }) => asc(i.position) }, workshop: { with: { village: true } }, artisan: true } }));
@@ -30,7 +30,7 @@ export default async function Page({ params }: Props) {
   const [[n], [nfc], fav] = await Promise.all([db.select({ all: count(), own: count(passports.ownerId) }).from(passports).where(eq(passports.productId, p.id)), db.select({ n: count() }).from(nfcTags).innerJoin(passports, eq(passports.id, nfcTags.passportId)).where(and(eq(passports.productId, p.id), isNotNull(nfcTags.passportId))), u ? db.select().from(favorites).where(and(eq(favorites.userId, u.id), eq(favorites.productId, p.id))) : []]);
   const name = c(p.name, p.nameEn);
   return <main className="wrap"><Crumbs items={[[t('Sản phẩm', 'Products'), '/san-pham'], [craftName(p.craft), `/san-pham?nghe=${p.craft}`], [name]]} />
-    <div className="pd">{p.images.length ? <Gallery ids={p.images.map((i) => i.imageId)} alt={name} /> : <div className="gl"><span className="big"><Photo craft={p.craft} /></span></div>}
+    <div className="pd">{p.images.length ? <Gallery ids={p.images.map((i) => i.imageId)} alt={name} credits={await creditsOf(p.images.map((i) => i.imageId))} /> : <div className="gl"><span className="big"><Photo craft={p.craft} /></span></div>}
       <div className="pi"><div className="stack s"><h1>{name}</h1><p className="by"><Link href={`/nha-ban/${w.slug}`}>{w.name}</Link>{w.village && <>, <Link href={`/lang-nghe/${w.village.slug}`}>{w.village.name}</Link></>}, {w.province}</p></div>{p.summary && <p className="ld">{c(p.summary, p.summaryEn)}</p>}
         <dl className="sp">{([[t('Người làm', 'Maker'), p.artisan && <Link key="m" className="link" href={makerHref(p.artisan)}>{p.artisan.name}</Link>], [t('Chất liệu', 'Materials'), c(p.materials, p.materialsEn)], [t('Kỹ thuật', 'Technique'), c(p.technique, p.techniqueEn)], [t('Kích thước', 'Dimensions'), c(p.dimensions, p.dimensionsEn)], [t('Thời gian làm', 'Making time'), p.makingDays ? t(`${p.makingDays} ngày`, `${p.makingDays} days`) : ''], [t('Tem', 'Tag'), nfc.n ? t('QR và NFC', 'QR and NFC') : n.all ? 'QR' : '']] as [string, React.ReactNode][]).filter(([, v]) => v).map(([a, b]) => <div key={a} style={{ display: 'contents' }}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
         <div className="acts"><AskSheet workshop={w.id} product={p.id} className="btn" trigger={t('Hỏi xưởng về món này', 'Ask about this piece')} />{u ? <ActButton action={toggleFavorite} hidden={{ id: p.id }} className="btn alt"><span style={{ color: fav.length ? 'var(--son)' : undefined, display: 'grid' }}><Icon n="heart" s={19} /></span>{fav.length ? t('Đã lưu', 'Saved') : t('Lưu', 'Save')}</ActButton> : <Link className="btn alt" href={`/dang-nhap?tiep=/san-pham/${p.slug ?? p.id}`}><Icon n="heart" s={19} />{t('Lưu', 'Save')}</Link>}<Share title={name} className="btn alt"><Icon n="share" s={19} />{t('Chia sẻ', 'Share')}</Share></div>

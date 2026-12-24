@@ -61,6 +61,8 @@ export const notifications = pgTable('notifications', {
   createdAt: created(),
 }, (t) => [index('notifications_user').on(t.userId, t.createdAt)]);
 
+/** Ảnh lấy từ kho ảnh mở: người chụp, giấy phép, trang gốc. Ảnh tự chụp thì để trống. */
+export type Credit = { by: string; lic: string; url: string };
 export const images = pgTable('images', {
   id: id(),
   ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
@@ -68,6 +70,7 @@ export const images = pgTable('images', {
   mime: text('mime').notNull(),
   bytes: bytea('bytes'), // trống khi ảnh nằm ở kho ngoài (R2)
   size: integer('size').notNull(),
+  credit: jsonb('credit').$type<Credit>(),
   createdAt: created(),
 });
 

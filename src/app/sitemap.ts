@@ -5,7 +5,7 @@ import { siteUrl } from '@/lib/passport';
 import { makerHref } from '@/lib/shop';
 export const dynamic = 'force-dynamic';
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const b = await siteUrl(), fixed = ['', '/san-pham', '/nha-ban', '/nghe-nhan', '/lang-nghe', '/kham-pha', '/quet', '/tem-mau', '/nhan-dien', '/huong-dan', '/hoi-dap', '/ve-cham', '/lien-he', '/xuong', '/dieu-khoan'].map((p) => ({ url: b + p }));
+  const b = await siteUrl(), fixed = ['', '/san-pham', '/nha-ban', '/nghe-nhan', '/lang-nghe', '/kham-pha', '/quet', '/tem-mau', '/nhan-dien', '/huong-dan', '/hoi-dap', '/ve-cham', '/lien-he', '/xuong', '/dieu-khoan', '/nguon-anh'].map((p) => ({ url: b + p }));
   if (!dbUrl()) return fixed;
   const [ps, ws, vs, as, ms] = await Promise.all([
     db.select({ slug: products.slug, id: products.id, at: products.updatedAt }).from(products).innerJoin(workshops, eq(workshops.id, products.workshopId)).where(and(eq(products.status, 'active'), eq(workshops.status, 'approved'))).limit(5000),

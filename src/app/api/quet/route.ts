@@ -1,12 +1,11 @@
 import { and, eq, gt } from 'drizzle-orm';
 import { cookies, headers } from 'next/headers';
-import { db, members, notifications, passports, scans, workshops } from '@/db';
+import { db, members, notifications, passports, scans } from '@/db';
 import { clientIp, getUser } from '@/lib/auth';
 import { hit } from '@/lib/limit';
 import { notify, staffOf } from '@/lib/notify';
 import { riskOf, showCode } from '@/lib/passport';
 import { readProof } from '@/lib/tap';
-import { scanAttribution } from '@/lib/scan-attribution';
 import { sha, token } from '@/lib/util';
 
 const none = () => new Response(null, { status: 204 });
@@ -15,7 +14,7 @@ export async function POST(req: Request) {
   const { code, k } = (await req.json().catch(() => ({}))) as { code?: string; k?: string };
   if (typeof code !== 'string' || code.length > 20) return none();
   if (!(await hit(`scan:${await clientIp()}`, 120, 600))) return none();
-  const [p] = await db.select({ id: passports.id, workshopId: passports.workshopId, ownerId: passports.ownerId, demo: workshops.demo }).from(passports).innerJoin(workshops,eq(workshops.id,passports.workshopId)).where(eq(passports.code, code));
+  const [p] = await db.select({ id: passports.id, workshopId: passports.workshopId, ownerId: passports.ownerId }).from(passports).where(eq(passports.code, code));
   if (!p) return none();
   const user = await getUser();
   if (user) {
@@ -32,7 +31,7 @@ export async function POST(req: Request) {
   if (dup) return none();
   const h = await headers();
   const city = h.get('x-vercel-ip-city');
-  await db.insert(scans).values({ passportId: p.id, workshopId: p.workshopId, ...scanAttribution(await readProof(code,k),p.demo,!!user&&(user.demo||user.guest)), visitor, city: city ? decodeURIComponent(city) : null, country: h.get('x-vercel-ip-country') });
+  await db.insert(scans).values({ passportId: p.id, workshopId: p.workshopId, via: (await readProof(code, k))?.fresh ? 'nfc' : 'qr', visitor, city: city ? decodeURIComponent(city) : null, country: h.get('x-vercel-ip-country') });
   if ((await riskOf(p.id)).watch) {
     const href = `/xuong/canh-bao/${code}`;
     const [told] = await db.select({ id: notifications.id }).from(notifications).where(and(eq(notifications.href, href), gt(notifications.createdAt, new Date(Date.now() - 7 * 864e5)))).limit(1);

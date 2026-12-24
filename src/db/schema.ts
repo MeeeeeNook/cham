@@ -65,22 +65,9 @@ export const images = pgTable('images', {
   id: id(),
   ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
   secret: boolean('secret').notNull().default(false), // ảnh hóa đơn, ảnh báo cáo: chỉ người liên quan mở được
-  reportEvidence: boolean('report_evidence').notNull().default(false), // ảnh báo cáo riêng tư ngay khi tải
-  claimEvidence: boolean('claim_evidence').notNull().default(false), // ảnh bằng chứng riêng tư ngay khi tải, dùng cho yêu cầu nhận
   mime: text('mime').notNull(),
   bytes: bytea('bytes'), // trống khi ảnh nằm ở kho ngoài (R2)
   size: integer('size').notNull(),
-  createdAt: created(),
-});
-
-/** Derived catalog previews only. Originals remain in images; deletion cascades. */
-export const imageThumbnails = pgTable('image_thumbnails', {
-  imageId: uuid('image_id').primaryKey().references(() => images.id, { onDelete: 'cascade' }),
-  bytes: bytea('bytes').notNull(),
-  sourceHash: text('source_hash').notNull(),
-  etag: text('etag').notNull(),
-  width: smallint('width').notNull(),
-  height: smallint('height').notNull(),
   createdAt: created(),
 });
 
@@ -273,9 +260,6 @@ export const scans = pgTable('scans', {
   passportId: uuid('passport_id').notNull().references(() => passports.id, { onDelete: 'cascade' }),
   workshopId: uuid('workshop_id').notNull().references(() => workshops.id, { onDelete: 'cascade' }),
   via: text('via').$type<'qr' | 'nfc'>().notNull(),
-  // Nullable on old rows: do not infer historic physical vs simulated NFC.
-  provenance: text('provenance').$type<'qr_link'|'nfc_registered'|'nfc_simulated'>(),
-  testActivity: boolean('test_activity'),
   visitor: text('visitor').notNull(),
   city: text('city'),
   country: text('country'),
@@ -338,21 +322,12 @@ export const posts = pgTable('posts', {
   status: text('status').$type<'draft' | 'pending' | 'published' | 'rejected' | 'hidden'>().notNull().default('draft'),
   reviewNote: text('review_note'),
   featured: boolean('featured').notNull().default(false),
-  views: integer('views').notNull().default(0), // historical request tally; preserved
-  qualifiedEngagedViews: integer('qualified_engaged_views').notNull().default(0),
-  engagementSince: at('engagement_since').notNull().defaultNow(),
+  views: integer('views').notNull().default(0),
   demo: boolean('demo').notNull().default(false),
   publishedAt: at('published_at'),
   createdAt: created(),
   updatedAt: at('updated_at').notNull().defaultNow(),
 }, (t) => [index('posts_status').on(t.status, t.kind, t.publishedAt), index('posts_author').on(t.authorId), index('posts_workshop').on(t.workshopId)]);
-
-// Short-lived, article-scoped random-token digests only. Not visitor profiles.
-export const articleReadWindows = pgTable('article_read_windows', {
-  postId: uuid('post_id').notNull().references(() => posts.id, { onDelete: 'cascade' }),
-  digest: text('digest').notNull(),
-  expiresAt: at('expires_at').notNull(),
-}, (t) => [primaryKey({ columns: [t.postId, t.digest] }), index('article_read_windows_expiry').on(t.expiresAt)]);
 
 export const comments = pgTable('comments', {
   id: id(),
@@ -397,22 +372,6 @@ export const inquiries = pgTable('inquiries', {
   answeredAt: at('answered_at'),
 }, (t) => [index('inquiries_workshop').on(t.workshopId, t.status, t.createdAt), index('inquiries_product').on(t.productId)]);
 
-/** Optional guest reply email; only hashes of capability tokens are stored. */
-export const guestReplyMail = pgTable('guest_reply_mail', {
-  inquiryId: uuid('inquiry_id').primaryKey().references(() => inquiries.id, { onDelete: 'cascade' }),
-  lang: text('lang').$type<'vi' | 'en'>().notNull(),
-  addressHash: text('address_hash').notNull(),
-  verifyHash: text('verify_hash').unique(),
-  stopHash: text('stop_hash').notNull().unique(),
-  readHash: text('read_hash').unique(),
-  expiresAt: at('expires_at').notNull(),
-  confirmedAt: at('confirmed_at'),
-  stoppedAt: at('stopped_at'),
-  claimedAt: at('claimed_at'),
-  deliveredAt: at('delivered_at'),
-  readExpiresAt: at('read_expires_at'),
-});
-
 export const reports = pgTable('reports', {
   id: id(),
   code: text('code').notNull().default(''),
@@ -452,22 +411,6 @@ export const favorites = pgTable('favorites', {
   productId: uuid('product_id').notNull().references(() => products.id, { onDelete: 'cascade' }),
   createdAt: created(),
 }, (t) => [primaryKey({ columns: [t.userId, t.productId] })]);
-
-// Bộ sưu tập do người dùng đặt tên, riêng tư mặc định; link chia sẻ được thu hồi bằng cách xóa token.
-export const collections = pgTable('collections', {
-  id: id(),
-  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  name: text('name').notNull(),
-  shareToken: text('share_token').unique(),
-  createdAt: created(),
-  updatedAt: at('updated_at').notNull().defaultNow(),
-}, (t) => [index('collections_user').on(t.userId, t.updatedAt)]);
-
-export const collectionItems = pgTable('collection_items', {
-  collectionId: uuid('collection_id').notNull().references(() => collections.id, { onDelete: 'cascade' }),
-  productId: uuid('product_id').notNull().references(() => products.id, { onDelete: 'cascade' }),
-  createdAt: created(),
-}, (t) => [primaryKey({ columns: [t.collectionId, t.productId] }), index('collection_items_product').on(t.productId)]);
 
 export const cartItems = pgTable('cart_items', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -630,11 +573,6 @@ export const reviewRel = relations(reviews, ({ one }) => ({
   user: one(users, { fields: [reviews.userId], references: [users.id] }),
 }));
 export const cartRel = relations(cartItems, ({ one }) => ({ product: one(products, { fields: [cartItems.productId], references: [products.id] }) }));
-export const collectionRel = relations(collections, ({ many }) => ({ items: many(collectionItems) }));
-export const collectionItemRel = relations(collectionItems, ({ one }) => ({
-  collection: one(collections, { fields: [collectionItems.collectionId], references: [collections.id] }),
-  product: one(products, { fields: [collectionItems.productId], references: [products.id] }),
-}));
 export const favRel = relations(favorites, ({ one }) => ({ product: one(products, { fields: [favorites.productId], references: [products.id] }) }));
 export const subRel = relations(subscriptions, ({ one }) => ({ workshop: one(workshops, { fields: [subscriptions.workshopId], references: [workshops.id] }) }));
 export const reportRel = relations(reports, ({ one }) => ({

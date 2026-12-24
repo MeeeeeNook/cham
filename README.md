@@ -82,15 +82,3 @@ Tài liệu giải thích cho nhóm: sửa `docs/so-tay/index.html` rồi chạy
 Nội dung minh họa: `src/lib/demo-data.ts` (xưởng, sản phẩm), `src/lib/demo-posts.ts` (bài viết), `src/lib/villages.ts` (làng nghề, dữ liệu thật). Đổi nhiều thì tăng số ở `demo_3` trong `scripts/seed.ts` để lần triển khai sau nạp lại.
 
 Mọi bảng nằm trong schema Postgres tên `cham`, nên có thể dùng chung một cơ sở dữ liệu với ứng dụng khác mà không đụng nhau.
-
-### Mở rộng dữ liệu minh họa
-
-Môi trường đã có dấu `demo_4` và xưởng mẫu gốc tự thêm 5 xưởng hư cấu,
-10 thiết kế, 5 nhân vật nghệ nhân và 20 hồ sơ tài khoản minh họa.
-Hồ sơ mới bị khóa; tài khoản QA đã đăng ký trùng chính xác tên/email được giữ nguyên mật khẩu và trạng thái, chỉ đánh dấu demo. Email dùng miền `example.invalid`. Không có đánh giá,
-địa chỉ, điện thoại, hộ chiếu, chứng nhận, số liệu quét hay lượt mua giả.
-Ảnh minh họa dựng riêng, không phải ảnh chụp hiện vật, tại `public/mau/demo-expansion`.
-Giao dịch duy nhất đánh dấu đã nạp và tạo các hồ sơ; chạy lại không
-tạo thêm và không ghi đè. Đặt `SEED_DEMO_EXPANSION=0` để tắt. Vercel Preview không tự nạp phần mở rộng, trừ khi người vận hành đã xác minh kho thử riêng và đặt `SEED_DEMO_EXPANSION=1`. Tương tự, phần nhập bài mẫu không tự chạy trên Preview nếu chưa đặt `SEED_DEMO_GUIDES=1`.
-Nếu quản trị viên đã tạo đủ bộ mẫu gốc thủ công, hệ thống chỉ nhận diện lại khi cả năm slug xưởng và ba danh tính mẫu chính xác đều khớp. Không tự tạo dữ liệu minh họa trên web chưa có demo, không phục hồi demo đã xóa,
-và không xóa các xưởng cũ dù thiếu dấu phiên bản.

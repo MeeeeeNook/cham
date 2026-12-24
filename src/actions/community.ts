@@ -1,24 +1,17 @@
 'use server';
-import { answerNewInquiry, closeNewInquiry } from '@/lib/inquiry-inbox';
-import { publicSimulatorTag } from '@/lib/catalog-nfc';
 import { and, count, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
-import { claimRequests, comments, db, follows, images, inquiries, passports, posts, products, reactions, villages, workshops } from '@/db';
+import { claimRequests, comments, db, follows, images, inquiries, nfcTags, passports, posts, products, reactions, villages, workshops } from '@/db';
 import { act } from '@/lib/act';
 import { actAdmin, actUser, actWorkshop, clientIp, getUser } from '@/lib/auth';
 import { L } from '@/lib/fmt';
-import { isRealAdmin } from '@/lib/admin-role';
-import { moderatePost } from '@/lib/moderation-workflow';
-import { isCraft } from '@/lib/format';
+import { isCraft, today } from '@/lib/format';
 import { guard } from '@/lib/limit';
 import { simulateTap } from '@/lib/nfc';
 import { log } from '@/lib/audit';
 import { admins, notify, staffOf } from '@/lib/notify';
-import { cleanCode } from '@/lib/passport';
+import { addEvent, cleanCode, settle } from '@/lib/passport';
 import { isKind } from '@/lib/posts';
-import { sendInquiry } from '@/lib/inquiry';
-import { decideClaimRequest, submitClaimRequest } from '@/lib/claim-workflow';
-import { guestMailEnabled, notifyGuestReply } from '@/lib/guest-mail';
 import { nfcMaster } from '@/lib/tap';
 import { code, int, mustId, Oops, slugify, str, uid } from '@/lib/util';
 
@@ -36,7 +29,7 @@ export const savePost = act(async (fd) => {
   const w = slug ? (await actWorkshop(fd)).workshop : null;
   const [old] = id ? await db.select().from(posts).where(eq(posts.id, id)) : [];
   if (id && !old) throw new Oops(L('Không tìm thấy bài này.', 'We could not find this post.'));
-  const admin = isRealAdmin(u) && fd.get('as') === 'cham';
+  const admin = u.role === 'admin' && fd.get('as') === 'cham';
   if (old && !admin && !(w ? old.workshopId === w.id : old.authorId === u.id && !old.workshopId)) throw new Oops(L('Bạn không sửa được bài này.', 'You cannot edit this post.'));
   const kind = String(fd.get('kind') ?? ''), craft = String(fd.get('craft') ?? '');
   if (!isKind(kind)) throw new Oops(L('Chọn loại bài viết.', 'Choose a type of post.'));
@@ -69,27 +62,29 @@ export const savePost = act(async (fd) => {
 });
 export const deletePost = act(async (fd) => {
   const u = await actUser(), id = mustId(fd), slug = String(fd.get('w') ?? ''), w = slug ? (await actWorkshop(fd)).workshop : null;
-  const [p] = await db.delete(posts).where(and(eq(posts.id, id), isRealAdmin(u) ? undefined : w ? eq(posts.workshopId, w.id) : eq(posts.authorId, u.id))).returning({ id: posts.id, title: posts.title, titleEn: posts.titleEn, authorId: posts.authorId, workshopId: posts.workshopId });
+  const [p] = await db.delete(posts).where(and(eq(posts.id, id), u.role === 'admin' ? undefined : w ? eq(posts.workshopId, w.id) : eq(posts.authorId, u.id))).returning({ id: posts.id, title: posts.title, titleEn: posts.titleEn, authorId: posts.authorId, workshopId: posts.workshopId });
   if (!p) throw new Oops(L('Bạn không xóa được bài này.', 'You cannot delete this post.'));
-  const byAdmin = isRealAdmin(u) && fd.get('as') === 'cham', whose = p.workshopId ? await staffOf(p.workshopId) : p.authorId && p.authorId !== u.id ? [p.authorId] : [];
+  const byAdmin = u.role === 'admin' && fd.get('as') === 'cham', whose = p.workshopId ? await staffOf(p.workshopId) : p.authorId && p.authorId !== u.id ? [p.authorId] : [];
   if (byAdmin) { await notify(whose, { title: L(`Bài “${p.title}” đã bị CHẠM xóa`, `CHẠM removed your post “${p.titleEn || p.title}”`), body: str(fd, 'note', 'lý do', { max: 300 }) }); await log(u.id, 'Xóa bài', p.title); }
-  redirect(isRealAdmin(u) && fd.get('as') === 'cham' ? '/quan-tri/noi-dung' : w ? `/xuong/${w.slug}/bai-viet` : '/viet');
+  redirect(u.role === 'admin' && fd.get('as') === 'cham' ? '/quan-tri/noi-dung' : w ? `/xuong/${w.slug}/bai-viet` : '/viet');
 });
 export const reviewPost = act(async (fd) => {
   const me = await actAdmin();
   const id = mustId(fd), go = String(fd.get('go'));
-  if (!['publish','back','hide','show','feature'].includes(go)) throw new Oops('Thao tác không hợp lệ.');
-  const note = str(fd, 'note', go === 'back' ? 'điều cần sửa' : 'lý do', { required: go === 'back', max: go==='back'?500:300 });
-  const p = await moderatePost(id,go,String(fd.get('seen') ?? ''),note);
-  if (go === 'feature') return { ok: p.featured ? 'Đã bỏ ghim.' : 'Đã ghim lên đầu trang Khám phá.' };
-  if (go === 'hide' || go === 'show') { await notify(p.workshopId ? await staffOf(p.workshopId) : p.authorId ? [p.authorId] : [], { title: go === 'hide' ? L(`Bài “${p.title}” đã bị ẩn`, `Your post “${p.titleEn || p.title}” was hidden`) : L(`Bài “${p.title}” đã hiện lại`, `Your post “${p.titleEn || p.title}” is visible again`), body: note, href: await mine(p) }); await log(me.id, go === 'hide' ? 'Ẩn bài' : 'Hiện lại bài', p.title, { href: `/quan-tri/noi-dung/${id}` }); return { ok: go === 'hide' ? 'Đã ẩn bài.' : 'Đã hiện lại.' }; }
+  const [p] = await db.select().from(posts).where(eq(posts.id, id));
+  if (!p) throw new Oops('Không tìm thấy bài này.');
+  if (go === 'feature') { await db.update(posts).set({ featured: !p.featured }).where(eq(posts.id, id)); return { ok: p.featured ? 'Đã bỏ ghim.' : 'Đã ghim lên đầu trang Khám phá.' }; }
+  if (go === 'hide' || go === 'show') { await db.update(posts).set({ status: go === 'hide' ? 'hidden' : 'published' }).where(eq(posts.id, id)); await notify(p.workshopId ? await staffOf(p.workshopId) : p.authorId ? [p.authorId] : [], { title: go === 'hide' ? L(`Bài “${p.title}” đã bị ẩn`, `Your post “${p.titleEn || p.title}” was hidden`) : L(`Bài “${p.title}” đã hiện lại`, `Your post “${p.titleEn || p.title}” is visible again`), body: str(fd, 'note', 'lý do', { max: 300 }), href: await mine(p) }); await log(me.id, go === 'hide' ? 'Ẩn bài' : 'Hiện lại bài', p.title, { href: `/quan-tri/noi-dung/${id}` }); return { ok: go === 'hide' ? 'Đã ẩn bài.' : 'Đã hiện lại.' }; }
   const to = p.workshopId ? await staffOf(p.workshopId) : p.authorId ? [p.authorId] : [];
   if (go === 'back') {
-    const reviewNote = note;
+    const reviewNote = str(fd, 'note', 'điều cần sửa', { required: true, max: 500 });
+    await db.update(posts).set({ status: 'rejected', reviewNote }).where(eq(posts.id, id));
     await notify(to, { title: L('Bài viết cần sửa', 'Your post needs changes'), body: reviewNote, href: await mine(p) });
     await log(me.id, 'Trả lại bài', p.title, { href: `/quan-tri/noi-dung/${id}`, detail: reviewNote });
     return { ok: 'Đã trả lại cho người viết.' };
   }
+  if (String(fd.get('seen')) !== p.updatedAt.toISOString()) throw new Oops('Bài vừa được sửa. Tải lại trang để xem bản mới.');
+  await db.update(posts).set({ status: 'published', reviewNote: null, publishedAt: p.publishedAt ?? new Date() }).where(eq(posts.id, id));
   const fans = p.workshopId && !p.publishedAt ? (await db.select({ id: follows.userId }).from(follows).where(eq(follows.workshopId, p.workshopId))).map((x) => x.id) : [];
   await notify(to, { title: L(`Bài “${p.title}” của bạn đã được đăng`, `Your post “${p.titleEn || p.title}” is live`), href: `/bai/${p.slug}` });
   await notify(fans.filter((x) => !to.includes(x)), { title: L(`Bài mới: ${p.title}`, `New post: ${p.titleEn || p.title}`), href: `/bai/${p.slug}` });
@@ -107,7 +102,7 @@ export const comment = act(async (fd) => {
 });
 export const dropComment = act(async (fd) => {
   const u = await actUser();
-  const [c] = await db.delete(comments).where(and(eq(comments.id, mustId(fd)), isRealAdmin(u) ? undefined : eq(comments.userId, u.id))).returning({ id: comments.id });
+  const [c] = await db.delete(comments).where(and(eq(comments.id, mustId(fd)), u.role === 'admin' ? undefined : eq(comments.userId, u.id))).returning({ id: comments.id });
   if (!c) throw new Oops(L('Bạn không xóa được bình luận này.', 'You cannot delete this comment.'));
 });
 export const flagComment = act(async (fd) => {
@@ -139,51 +134,67 @@ export const follow = act(async (fd) => {
 /* ---------- Hỏi xưởng, đặt lịch thăm ---------- */
 export const ask = act(async (fd) => {
   await guard(`ask:${await clientIp()}`, 12, 3600);
-  try { return await sendInquiry(fd, await getUser()); }
-  catch (e) {
-    if (fd.get('replyEmail') === '1' && !(e instanceof Oops)) throw new Oops(L('Chưa gửi được yêu cầu. Thử lại sau ít phút.', 'Could not send the inquiry. Please try again later.'));
-    throw e;
-  }
+  const u = await getUser(), workshopId = mustId(fd, 'workshop'), k = String(fd.get('kind')), kind = k === 'visit' || k === 'wholesale' ? k : 'question' as const;
+  const [w] = await db.select().from(workshops).where(and(eq(workshops.id, workshopId), eq(workshops.status, 'approved')));
+  if (!w) throw new Oops(L('Xưởng này tạm thời không nhận tin.', 'This workshop is not taking messages right now.'));
+  const productId = uid(fd, 'product'), visitOn = kind === 'visit' ? str(fd, 'visitOn', 'ngày đến', { required: true }) : null;
+  if (visitOn && (!/^\d{4}-\d{2}-\d{2}$/.test(visitOn) || visitOn < today())) throw new Oops(L('Ngày đến chưa đúng. Chọn từ hôm nay trở đi.', 'Please choose a date from today onwards.'));
+  const contact = str(fd, 'contact', 'số điện thoại hoặc email', { max: 120, required: kind !== 'question' || !u });
+  await db.insert(inquiries).values({ workshopId, productId, userId: u?.id, kind, name: str(fd, 'name', 'họ tên', { required: true, max: 80 }), contact: contact || u?.phone || u?.email || '', message: str(fd, 'message', 'nội dung', { required: true, min: 5, max: 1500 }), visitOn, people: kind === 'visit' ? int(fd, 'people', 'số người', { min: 1, max: 200 }) : null });
+  await notify([...(await staffOf(workshopId)), ...(w.demo ? await admins() : [])], { title: { question: L('Có câu hỏi mới', 'New question'), visit: L('Có người xin đến thăm xưởng', 'New visit request'), wholesale: L('Có người hỏi mua số lượng lớn', 'New wholesale request') }[kind], body: String(fd.get('message')).slice(0, 120), href: `/xuong/${w.slug}/khach-hoi` });
+  return { ok: kind === 'visit' ? L('Đã gửi. Xưởng sẽ liên hệ để chốt giờ.', 'Sent. The workshop will contact you to confirm a time.') : u ? L('Đã gửi cho xưởng. Trả lời sẽ hiện ở mục Tin nhắn và yêu cầu.', 'Sent. The answer will appear under Messages and requests.') : L('Đã gửi cho xưởng. Xưởng sẽ liên hệ theo số hoặc email bạn để lại.', 'Sent. The workshop will reply to the phone number or email you left.') };
 });
 export const answer = act(async (fd) => {
   const { workshop: w } = await actWorkshop(fd), id = mustId(fd);
   const reply = str(fd, 'reply', 'câu trả lời', { required: true, max: 2000 }), shown = fd.get('shown') === '1';
-  const q = await answerNewInquiry({id,workshopId:w.id,reply,shown,notificationTitle:L(`${w.name} đã trả lời bạn`, `${w.name} replied to you`)});
-  if (!q.userId) {
-    if (!guestMailEnabled()) return { ok: L('Đã lưu câu trả lời. Khách này không có tài khoản nên không nhận được thông báo, bạn gọi hoặc nhắn họ nhé.', 'Saved. This guest has no account and cannot be notified, so please call or message them.') };
-    const result = await notifyGuestReply(q.id);
-    if (result === 'sent') return { ok: L('Đã lưu câu trả lời và gửi một email thông báo cho khách đã xác nhận.', 'Saved and sent one email notification to the verified guest.') };
-    if (result === 'failed') return { ok: L('Đã lưu câu trả lời. Chưa xác nhận gửi được email; hãy liên hệ trực tiếp với khách.', 'Reply saved. Email delivery could not be confirmed; contact the guest directly.') };
-    return { ok: L('Đã lưu câu trả lời. Khách sẽ nhận email nếu đã chọn và xác nhận đúng hạn; nếu chưa, bạn có thể liên hệ trực tiếp.', 'Reply saved. The guest receives one email if they opted in and confirm on time; otherwise contact them directly.') };
-  }
-  return { ok: L('Đã gửi. Khách có thông báo.', 'Sent. The customer has been notified.') };
+  const [q] = await db.update(inquiries).set({ reply, shown, status: 'answered', answeredAt: new Date() }).where(and(eq(inquiries.id, id), eq(inquiries.workshopId, w.id))).returning();
+  if (!q) throw new Oops(L('Không tìm thấy tin này.', 'We could not find this message.'));
+  if (q.shown && q.kind !== 'question') await db.update(inquiries).set({ shown: false }).where(eq(inquiries.id, id));
+  if (q.userId) await notify([q.userId], { title: L(`${w.name} đã trả lời bạn`, `${w.name} replied to you`), body: reply.length > 200 ? `${reply.slice(0, 200)}…` : reply, href: '/tin-nhan' });
+  return { ok: q.userId ? L('Đã gửi. Khách có thông báo.', 'Sent. The customer has been notified.') : L('Đã lưu câu trả lời. Khách này không có tài khoản nên không nhận được thông báo, bạn gọi hoặc nhắn họ nhé.', 'Saved. This customer has no account and cannot be notified, so please call or message them.') };
 });
 export const closeInquiry = act(async (fd) => {
   const { workshop: w } = await actWorkshop(fd);
-  await closeNewInquiry(mustId(fd),w.id);
-  return { ok: L('Đã đóng tin này.', 'Message closed.') };
+  await db.update(inquiries).set({ status: 'closed' }).where(and(eq(inquiries.id, mustId(fd)), eq(inquiries.workshopId, w.id)));
 });
 
 /* ---------- Mất mã sở hữu ---------- */
 export const askClaim = act(async (fd) => {
   const u = await actUser(), c = cleanCode(str(fd, 'code', 'mã hộ chiếu', { required: true }));
   await guard(`xin:${u.id}`, 6, 86400);
+  const [p] = await db.select({ id: passports.id, w: passports.workshopId, owner: passports.ownerId, status: passports.status, slug: workshops.slug, s: passports.snapshot, serial: passports.serial }).from(passports).innerJoin(workshops, eq(workshops.id, passports.workshopId)).where(eq(passports.code, c));
+  if (!p || p.status !== 'active') throw new Oops(L('Hộ chiếu này không nhận yêu cầu.', 'This passport cannot take requests.'));
+  if (p.owner) throw new Oops(L('Món đồ này đã có chủ. Người chủ mới chuyển được cho bạn.', 'This piece already has an owner. Only they can pass it to you.'));
+  if ((await db.select({ id: claimRequests.id }).from(claimRequests).where(and(eq(claimRequests.passportId, p.id), eq(claimRequests.userId, u.id), eq(claimRequests.status, 'open')))).length) throw new Oops(L('Bạn đã gửi yêu cầu cho món này. Xưởng đang xem.', 'You already sent a request for this piece. The workshop is looking at it.'));
   const imageId = uid(fd, 'image');
-  if (!imageId || fd.getAll('image').length !== 1) throw new Oops(L('Thêm một ảnh món đồ hoặc hóa đơn để xưởng đối chiếu.', 'Add a photo of the piece or the receipt so the workshop can check.'));
-  await submitClaimRequest({userId:u.id,code:c,imageId,note:str(fd,'note','lời nhắn',{required:true,min:10,max:600})});
+  if (imageId) await db.update(images).set({ secret: true }).where(and(eq(images.id, imageId), eq(images.ownerId, u.id)));
+  if (!imageId) throw new Oops(L('Thêm một ảnh món đồ hoặc hóa đơn để xưởng đối chiếu.', 'Add a photo of the piece or the receipt so the workshop can check.'));
+  await db.insert(claimRequests).values({ passportId: p.id, workshopId: p.w, userId: u.id, imageId, note: str(fd, 'note', 'lời nhắn', { required: true, min: 10, max: 600 }) });
+  await notify(await staffOf(p.w), { title: L('Có người xin cấp lại mã sở hữu', 'Someone lost a claim code'), body: `${p.s.product.name}, số ${p.serial}`, href: `/xuong/${p.slug}/khach-hoi?muc=ma` });
   return { ok: L('Đã gửi cho xưởng. Khi xưởng đồng ý, món đồ tự vào tủ đồ của bạn.', 'Sent to the workshop. Once they agree, the piece joins your collection.') };
 });
 export const decideClaim = act(async (fd) => {
   const { workshop: w, user } = await actWorkshop(fd), id = mustId(fd), yes = fd.get('go') === 'yes';
   const note = str(fd, 'answer', 'lý do', { max: 300, required: !yes });
-  await decideClaimRequest({requestId:id,workshopId:w.id,actorId:user.id,yes,note});
-  return { ok: yes ? L('Đã xác nhận tài khoản đứng tên trên CHẠM.', 'CHẠM registration confirmed.') : L('Đã từ chối và báo cho họ.', 'Declined, and they have been told.') };
+  await db.transaction(async (tx) => {
+    const [r] = await tx.update(claimRequests).set({ status: yes ? 'approved' : 'rejected', answer: note, decidedAt: new Date() }).where(and(eq(claimRequests.id, id), eq(claimRequests.workshopId, w.id), eq(claimRequests.status, 'open'))).returning();
+    if (!r) throw new Oops(L('Yêu cầu này đã được xử lý.', 'This request was already handled.'));
+    const [p] = await tx.select().from(passports).where(eq(passports.id, r.passportId)).for('update');
+    if (yes) {
+      if (p.ownerId) throw new Oops(L('Món đồ này vừa có chủ khác.', 'Someone else just registered this piece.'));
+      await tx.update(passports).set({ ownerId: r.userId, claimedAt: new Date() }).where(eq(passports.id, p.id));
+      await addEvent(tx, p, 'claimed', 'Xưởng xác nhận, không dùng mã', user.id);
+      await settle(tx, p.id, r.userId, p.code);
+    }
+    await notify([r.userId], { title: yes ? L(`${p.snapshot.product.name} đã đứng tên bạn`, `${p.snapshot.product.nameEn || p.snapshot.product.name} is now in your name`) : L('Xưởng chưa xác nhận được', 'The workshop could not confirm'), body: note, href: `/p/${p.code}` }, tx);
+  });
+  return { ok: yes ? L('Đã xác nhận chủ sở hữu.', 'Owner confirmed.') : L('Đã từ chối và báo cho họ.', 'Declined, and they have been told.') };
 });
 
 /** Chạm thử: tạo một lần chạm giống hệt chip thật, để ai cũng thấy tem NFC chạy ra sao. */
 export const tryTap = act(async () => {
   await guard(`tap:${await clientIp()}`, 40, 3600);
-  const t = await publicSimulatorTag();
+  const [t] = await db.select({ uid: nfcTags.uid, counter: nfcTags.counter }).from(nfcTags).innerJoin(workshops, eq(workshops.id, nfcTags.workshopId)).where(and(eq(nfcTags.virtual, true), eq(workshops.demo, true), eq(nfcTags.disabled, false), sql`${nfcTags.passportId} is not null`)).orderBy(nfcTags.createdAt).limit(1);
   if (!t) throw new Oops(L('Chưa có tem để chạm thử.', 'There is no tag to try right now.'));
   const { e, m } = simulateTap(await nfcMaster(), t.uid, Math.max(t.counter + 1, Math.floor((Date.now() - Date.UTC(2026, 11, 1)) / 1000)));
   return { data: { path: `/t?e=${e}&m=${m}` } };

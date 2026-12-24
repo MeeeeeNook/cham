@@ -4,7 +4,6 @@ import QRCode from 'qrcode';
 import { artSvg, hasArt } from '@/lib/art';
 import { getF } from '@/lib/lang';
 import { kindName, minutes } from '@/lib/posts';
-import { publicAuthorName, type PublicAuthor } from '@/lib/admin-role';
 
 import { Back } from './client';
 export { Pager } from './pager';
@@ -13,32 +12,29 @@ import { Icon } from './icon';
 export function Bar({ title, back, children }: { title: string; back?: string; children?: ReactNode }) {
   return <header className="bar">{back && <Back href={back} />}<h1>{title}</h1>{children}</header>;
 }
-export function Photo({ id, craft, alt = '', eager, thumbnail }: { id?: string | null; craft: string; alt?: string; eager?: boolean; thumbnail?: string }) {
+export function Photo({ id, craft, alt = '', eager }: { id?: string | null; craft: string; alt?: string; eager?: boolean }) {
   // eslint-disable-next-line @next/next/no-img-element
-  if (id && thumbnail) return <picture style={{display:'contents'}}><source media="(max-resolution: 2dppx), (max-width: 420px) and (max-resolution: 3dppx)" srcSet={`/anh/thu-nho/${thumbnail}`} /><img src={`/anh/${id}`} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" /></picture>;
   if (id) return <img src={`/anh/${id}`} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" />;
   if (hasArt(craft)) return <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: artSvg(craft) }} />;
   return <span style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: 'var(--cham-l)', background: 'var(--wash)' }}><Icon n="box" s={30} /></span>;
 }
 export const Thumb = (p: { id?: string | null; craft: string }) => <span className="thumb"><Photo {...p} /></span>;
 export const productHref = (p: { id: string; slug?: string | null }) => `/san-pham/${p.slug ?? p.id}`;
-export const hasDemoLabel = (text: string) => /\((?:minh họa|demo)(?:\s*\/\s*(?:minh họa|demo))*\)\s*$/iu.test(text);
-const DemoBadge = ({ label }: { label: string }) => <span className="demo-badge">{label}</span>;
-export type CardProduct = { materials?: string; materialsEn?: string; id: string; slug?: string | null; name: string; nameEn: string; craft: string; images: { imageId: string }[]; workshop: { name: string; province?: string; demo: boolean } };
-export async function ProductCard({ p, eager, own, tagLabel, thumbnail }: { p: CardProduct; eager?: boolean; own?: boolean; tagLabel?: string; thumbnail?: string }) {
-  const { c, t } = await getF(), name = c(p.name, p.nameEn), sub = (own && c(p.materials ?? '', p.materialsEn ?? '')) || p.workshop.name;
-  return <Link className="pc" href={productHref(p)}><span className="im"><Photo id={p.images[0]?.imageId} craft={p.craft} alt="" eager={eager} thumbnail={thumbnail} /></span><h3>{name}</h3><span className="m">{sub}{p.workshop.demo && !hasDemoLabel(name) && !hasDemoLabel(sub) && <DemoBadge label={t('Minh họa','Demo')} />}</span>{tagLabel && <span className="m" data-nfc-record>{tagLabel}</span>}</Link>;
+export type CardProduct = { materials?: string; materialsEn?: string; id: string; slug?: string | null; name: string; nameEn: string; craft: string; images: { imageId: string }[]; workshop: { name: string; province?: string } };
+export async function ProductCard({ p, eager, own }: { p: CardProduct; eager?: boolean; own?: boolean }) {
+  const { c } = await getF();
+  return <Link className="pc" href={productHref(p)}><span className="im"><Photo id={p.images[0]?.imageId} craft={p.craft} alt="" eager={eager} /></span><h3>{c(p.name, p.nameEn)}</h3><span className="m">{(own && c(p.materials ?? '', p.materialsEn ?? '')) || p.workshop.name}</span></Link>;
 }
-export type CardShop = { slug: string; name: string; craft: string; province: string; coverId: string | null; tagline: string; taglineEn: string; demo: boolean; village?: { name: string } | null; products?: unknown[] };
+export type CardShop = { slug: string; name: string; craft: string; province: string; coverId: string | null; tagline: string; taglineEn: string; village?: { name: string } | null; products?: unknown[] };
 export async function ShopCard({ w, n }: { w: CardShop; n?: number }) {
   const { c, craftName, t } = await getF();
-  return <Link className="sc" href={`/nha-ban/${w.slug}`}><span className="im"><Photo id={w.coverId} craft={w.craft} alt="" /></span><span className="tx"><h3>{w.name}</h3><span className="m">{craftName(w.craft)}, {w.village ? `${w.village.name}, ` : ''}{w.province}{w.demo && !hasDemoLabel(w.name) && <DemoBadge label={t('Minh họa','Demo')} />}</span>{w.tagline && <p>{c(w.tagline, w.taglineEn)}</p>}{!!n && <span className="m">{t(`${n} sản phẩm`, `${n} product${n > 1 ? 's' : ''}`)}</span>}</span></Link>;
+  return <Link className="sc" href={`/nha-ban/${w.slug}`}><span className="im"><Photo id={w.coverId} craft={w.craft} alt="" /></span><span className="tx"><h3>{w.name}</h3><span className="m">{craftName(w.craft)}, {w.village ? `${w.village.name}, ` : ''}{w.province}</span>{w.tagline && <p>{c(w.tagline, w.taglineEn)}</p>}{!!n && <span className="m">{t(`${n} sản phẩm`, `${n} product${n > 1 ? 's' : ''}`)}</span>}</span></Link>;
 }
-export type CardPost = { slug: string; kind: string; title: string; titleEn: string; excerpt: string; excerptEn: string; body: string; craft: string; coverId: string | null; demo?: boolean; workshop?: { name: string; demo?: boolean } | null; author?: PublicAuthor | null };
-export const byline = (p: CardPost) => p.workshop?.name ?? publicAuthorName(p.author);
+export type CardPost = { slug: string; kind: string; title: string; titleEn: string; excerpt: string; excerptEn: string; body: string; craft: string; coverId: string | null; workshop?: { name: string } | null; author?: { name: string; role: string } | null };
+export const byline = (p: CardPost) => p.workshop?.name ?? (!p.author || p.author.role === 'admin' ? 'CHẠM' : p.author.name);
 export async function PostCard({ p, look = '' }: { p: CardPost; look?: '' | 'big' | 'row1' }) {
   const f = await getF(), { c, t } = f;
-  return <Link className={`ac ${look}`} href={`/bai/${p.slug}`}><span className="im"><Photo id={p.coverId} craft={p.craft || 'khac'} alt="" /></span><span className="k">{kindName(f, p.kind)}</span><h3>{c(p.title, p.titleEn)}</h3>{look !== 'row1' && p.excerpt && <p>{c(p.excerpt, p.excerptEn)}</p>}<span className="m">{byline(p)}{(p.demo || p.workshop?.demo) && <DemoBadge label={t('Minh họa','Demo')} />}{minutes(p.body) > 1 && t(`, ${minutes(p.body)} phút đọc`, `, ${minutes(p.body)} min read`)}</span></Link>;
+  return <Link className={`ac ${look}`} href={`/bai/${p.slug}`}><span className="im"><Photo id={p.coverId} craft={p.craft || 'khac'} alt="" /></span><span className="k">{kindName(f, p.kind)}</span><h3>{c(p.title, p.titleEn)}</h3>{look !== 'row1' && p.excerpt && <p>{c(p.excerpt, p.excerptEn)}</p>}<span className="m">{byline(p)}{minutes(p.body) > 1 && t(`, ${minutes(p.body)} phút đọc`, `, ${minutes(p.body)} min read`)}</span></Link>;
 }
 export function Crumbs({ items, label = 'Breadcrumb' }: { items: [string, string?][]; label?: string }) {
   return <nav className="crumb" aria-label={label}>{items.map(([x, h], i) => h ? <Link key={i} href={h}>{x}</Link> : <span key={i} aria-current="page">{x}</span>)}</nav>;

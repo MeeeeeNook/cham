@@ -10,17 +10,15 @@ import { admins, notify } from '@/lib/notify';
 import { addEvent, issueBatch, planOf } from '@/lib/passport';
 import { attachTag, cleanUid } from '@/lib/tag';
 import { L } from '@/lib/fmt';
-import { isRealAdmin } from '@/lib/admin-role';
-import { WORKSHOP_REVIEWED } from '@/lib/review-snapshot';
-import { code, int, isId, mustId, Oops, sha, slugify, str, token, uid, year } from '@/lib/util';
-import { canLeaveDemoPhoneBlank, readWorkshopPhone } from '@/lib/workshop-phone';
+import { code, int, isId, mustId, normPhone, Oops, sha, slugify, str, token, uid, year } from '@/lib/util';
 
 /* ---------- Hồ sơ xưởng ---------- */
-async function profile(fd: FormData, allowBlankPhone = false) {
+async function profile(fd: FormData) {
   const craft = String(fd.get('craft') ?? ''), province = String(fd.get('province') ?? '');
   if (!isCraft(craft)) throw new Oops('Chọn nghề của xưởng.');
   if (!PROVINCES.includes(province)) throw new Oops('Chọn tỉnh thành.');
-  const phone = readWorkshopPhone(fd, allowBlankPhone);
+  const phone = normPhone(str(fd, 'phone', 'số điện thoại', { required: true }));
+  if (!phone) throw new Oops('Số điện thoại chưa đúng. Cần 10 số, bắt đầu bằng 0.');
   const villageId = uid(fd, 'village');
   if (villageId) { const [v] = await db.select({ id: villages.id }).from(villages).where(eq(villages.id, villageId)); if (!v) throw new Oops('Làng nghề không còn trong danh sách.'); }
   return {
@@ -60,24 +58,17 @@ export const createWorkshop = act(async (fd) => {
   await notify(await admins(), { title: 'Có xưởng mới chờ duyệt', body: p.name, href: '/quan-tri/co-so' });
   redirect(`/xuong/${slug}`);
 });
-
+const REVIEWED = ['name', 'craft', 'villageId', 'founded', 'tagline', 'taglineEn', 'about', 'aboutEn', 'heritage', 'heritageEn', 'timeline'] as const;
 export const saveWorkshop = act(async (fd) => {
-  const { workshop: w, user, isOwner } = await actWorkshop(fd, { owner: true });
-  const p = await profile(fd, canLeaveDemoPhoneBlank(w, { demo: user.demo, isOwner }));
-  const x = fd.get('full') ? await page(fd) : null;
-  // Re-read under the same lock used by moderation: a seller who began editing
-  // a pending workshop before approval must not overwrite reviewed fields live.
-  const {held,again,hadPending} = await db.transaction(async tx=>{
-    const [current] = await tx.select().from(workshops).where(eq(workshops.id,w.id)).for('update');
-    if (!current || current.ownerId!==w.ownerId || current.status==='suspended') throw new Oops(L('Hồ sơ đã thay đổi. Tải lại trang trước khi lưu.', 'This record changed. Refresh before saving.'));
-    const again=current.status==='rejected';
-    const next: Record<string, unknown> = { ...p, ...x?.set }, wait: Record<string, unknown> = {};
-    if (current.status === 'approved' && !isRealAdmin(user)) for (const k of WORKSHOP_REVIEWED) if (k in next) { if (JSON.stringify(next[k] ?? null) !== JSON.stringify(current[k] ?? null)) wait[k] = next[k]; delete next[k]; }
-    const held=Object.keys(wait).length>0;
-    await tx.update(workshops).set({...next,pending:held?wait:null,...(again?{status:'pending' as const,reviewNote:null}:{})}).where(eq(workshops.id,w.id));
-    return {held,again,hadPending:!!current.pending};
-  });
-  if (held && !hadPending) await notify(await admins(), { title: 'Xưởng vừa sửa phần giới thiệu', body: w.name, href: `/quan-tri/co-so/${w.id}` });
+  const { workshop: w, user } = await actWorkshop(fd, { owner: true });
+  const p = await profile(fd);
+  const again = w.status === 'rejected', x = fd.get('full') ? await page(fd) : null;
+  // Xưởng đã duyệt: tên, nghề, lời kể đổi thì chờ CHẠM đọc, phần còn lại (ảnh, giờ mở cửa, liên hệ) lên ngay.
+  const next: Record<string, unknown> = { ...p, ...x?.set }, wait: Record<string, unknown> = {};
+  if (w.status === 'approved' && user.role !== 'admin') for (const k of REVIEWED) if (k in next) { if (JSON.stringify(next[k] ?? null) !== JSON.stringify(w[k] ?? null)) wait[k] = next[k]; delete next[k]; }
+  const held = Object.keys(wait).length > 0;
+  await db.update(workshops).set({ ...next, pending: held ? wait : null, ...(again ? { status: 'pending' as const, reviewNote: null } : {}) }).where(eq(workshops.id, w.id));
+  if (held) { if (!w.pending) await notify(await admins(), { title: 'Xưởng vừa sửa phần giới thiệu', body: w.name, href: `/quan-tri/co-so/${w.id}` }); }
   if (again) await notify(await admins(), { title: 'Xưởng gửi lại hồ sơ', body: p.name, href: '/quan-tri/co-so' });
   const tail = x?.miss.length ? L(` Còn thiếu tiếng Anh: ${x.miss.join(', ')}.`, ` English is still missing for: ${x.miss.join(', ')}.`).split('\u0001') : ['', ''];
   if (held) return { ok: L(`Đã lưu. Phần chữ mới chờ CHẠM đọc lại rồi lên trang.${tail[0]}`, `Saved. CHẠM will read the new text before it goes live.${tail[1]}`) };

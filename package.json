@@ -13,7 +13,6 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/migrate.mjs",
     "test": "node --import tsx --test tests/*.test.ts",
-    "db:thumbnails": "node --require ./scripts/no-server-only.cjs --import tsx scripts/precompute-thumbnails.ts",
     "db:seed": "node --require ./scripts/no-server-only.cjs --import tsx scripts/seed.ts"
   },
   "dependencies": {
@@ -26,8 +25,7 @@
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "server-only": "^0.0.1",
-    "sharp": "0.35.6"
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

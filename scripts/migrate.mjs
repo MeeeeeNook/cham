@@ -29,10 +29,9 @@ async function copyFrom(oldUrl) {
   await old.connect();
   try {
     if (!(await old.query("select to_regclass('cham.users') as t")).rows[0].t) return;
-    const T = ['settings', 'users', 'sessions', 'password_resets', 'notifications', 'images', 'recognitions', 'villages', 'village_managers', 'workshops', 'workshop_members', 'invites', 'artisans', 'products', 'product_images', 'batches', 'passports', 'passport_events', 'scans', 'nfc_tags', 'transfers', 'reports', 'favorites', 'collections', 'collection_items', 'cart_items', 'orders', 'order_items', 'reviews', 'subscriptions', 'payments', 'claim_requests', 'audits', 'posts', 'comments', 'reactions', 'follows', 'inquiries', 'guest_reply_mail'];
+    const T = ['settings', 'users', 'sessions', 'password_resets', 'notifications', 'images', 'recognitions', 'villages', 'village_managers', 'workshops', 'workshop_members', 'invites', 'artisans', 'products', 'product_images', 'batches', 'passports', 'passport_events', 'scans', 'nfc_tags', 'transfers', 'reports', 'favorites', 'cart_items', 'orders', 'order_items', 'reviews', 'subscriptions', 'payments', 'claim_requests', 'audits', 'posts', 'comments', 'reactions', 'follows', 'inquiries'];
     const have = (await old.query("select table_name as t from information_schema.tables where table_schema = 'cham'")).rows.map((r) => r.t);
-    // Transient article read-window digests, rate limits and regenerable image thumbnails are not copied.
-    const miss = have.filter((t) => !T.includes(t) && !['__drizzle_migrations', 'rate_limits', 'article_read_windows', 'image_thumbnails'].includes(t));
+    const miss = have.filter((t) => !T.includes(t) && !['__drizzle_migrations', 'rate_limits'].includes(t));
     if (miss.length) throw new Error(`Chưa biết chép bảng: ${miss.join(', ')}`);
     await old.query('begin isolation level repeatable read read only');
     await db.query('begin');

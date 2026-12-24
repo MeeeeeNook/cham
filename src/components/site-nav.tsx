@@ -8,7 +8,7 @@ import type { Lang } from '@/lib/fmt';
 export function Pop({ label, children, className = 'pop', title }: { label: ReactNode; children: ReactNode; className?: string; title?: string }) {
   const ref = useRef<HTMLDetailsElement>(null), path = usePathname();
   useEffect(() => { ref.current?.removeAttribute('open'); }, [path]);
-  useEffect(() => { const f = (e: Event) => { const menu = ref.current; if (!menu?.open) return; if (e instanceof KeyboardEvent) { if (e.key !== 'Escape' || !menu.contains(document.activeElement)) return; e.preventDefault(); menu.open = false; menu.querySelector('summary')?.focus(); } else if (!menu.contains(e.target as Node)) menu.open = false; }; document.addEventListener('pointerdown', f); document.addEventListener('keydown', f); return () => { document.removeEventListener('pointerdown', f); document.removeEventListener('keydown', f); }; }, []);
+  useEffect(() => { const f = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) ref.current?.removeAttribute('open'); }; document.addEventListener('pointerdown', f); document.addEventListener('keydown', f); return () => { document.removeEventListener('pointerdown', f); document.removeEventListener('keydown', f); }; }, []);
   return <details ref={ref} className={className}><summary aria-label={title}>{label}</summary><div onClick={() => ref.current?.removeAttribute('open')}>{children}</div></details>;
 }
 export function NavLinks({ items, also = {} }: { items: [string, string][]; also?: Record<string, string[]> }) {
@@ -23,7 +23,7 @@ const NAME = { vi: 'Tiếng Việt', en: 'English' } as const;
 export function LangMenu({ now, up }: { now?: Lang; up?: boolean }) {
   const { lang } = useF(), cur = now ?? lang, router = useRouter(), path = usePathname();
   const set = (to: Lang) => { document.cookie = `cham_l=${to};path=/;max-age=31536000;samesite=lax`; const q = new URLSearchParams(location.search); q.delete('lang'); router.replace(path + (q.size ? `?${q}` : ''), { scroll: false }); router.refresh(); };
-  return <Pop title={cur === 'vi' ? 'Ngôn ngữ: Tiếng Việt' : 'Language: English'} className={up ? 'pop up' : 'pop lang-pop'} label={<><Flag l={cur} /><span className="lang-short">{cur === 'vi' ? 'VI' : 'EN'}</span></>}>{(['vi', 'en'] as const).map((l) => <button key={l} type="button" lang={l} aria-label={NAME[l]} aria-current={l === cur ? 'true' : undefined} onClick={() => set(l)}><Flag l={l} />{NAME[l]}</button>)}</Pop>;
+  return <Pop title={cur === 'vi' ? 'Ngôn ngữ: Tiếng Việt' : 'Language: English'} className={up ? 'pop up' : 'pop'} label={<><Flag l={cur} />{cur === 'vi' ? 'VI' : 'EN'}</>}>{(['vi', 'en'] as const).map((l) => <button key={l} type="button" lang={l} aria-current={l === cur ? 'true' : undefined} onClick={() => set(l)}><Flag l={l} />{NAME[l]}</button>)}</Pop>;
 }
 /** Thẻ trong một trang: đánh dấu mục đang đọc. */
 export function SpyTabs({ items, label }: { items: [string, string][]; label: string }) {

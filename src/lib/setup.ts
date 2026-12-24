@@ -2,7 +2,6 @@ import 'server-only';
 import { count, eq, inArray } from 'drizzle-orm';
 import { db, settings, users } from '@/db';
 import { sha } from './util';
-import { realAdminWhere } from './admin-role-db';
 
 /**
  * Mã tạo quản trị viên:
@@ -13,7 +12,7 @@ const norm = (s: string) => s.toUpperCase().replace(/[^0-9A-Z]/g, '');
 const codes = () => (process.env.ADMIN_CODES ?? '').split(',').map(norm).filter((c) => c.length >= 12);
 const isCode = (raw: string) => codes().some((c) => sha(c) === sha(norm(raw)));
 export const setupKey = (raw: string) => 'setup_used:' + sha(isCode(raw) ? norm(raw) : raw);
-const noAdmin = async () => !(await db.select({ n: count() }).from(users).where(realAdminWhere(true)))[0].n;
+const noAdmin = async () => !(await db.select({ n: count() }).from(users).where(eq(users.role, 'admin')))[0].n;
 
 export async function checkSetupCode(raw: string) {
   if (isCode(raw)) return !(await db.select().from(settings).where(eq(settings.key, setupKey(raw)))).length;

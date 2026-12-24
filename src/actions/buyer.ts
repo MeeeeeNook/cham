@@ -106,7 +106,7 @@ export const report = act(async (fd) => {
   const [p] = c ? await db.select({ id: passports.id, workshopId: passports.workshopId }).from(passports).where(eq(passports.code, c)) : [];
   const imageId = u ? uid(fd, 'image') : null;
   if (u && imageId) await db.update(images).set({ secret: true }).where(and(eq(images.id, imageId), eq(images.ownerId, u.id)));
-  await db.insert(reports).values({ code: c, passportId: p?.id, workshopId: p?.workshopId, reporterId: u?.id, contact: contact || (u?.phone ?? u?.email ?? ''), reason, detail, imageId });
+  await db.insert(reports).values({ code: c, passportId: p?.id, workshopId: p?.workshopId, reporterId: u?.id, contact: contact || (fd.has('contact') && !u?.guest ? '' : u?.phone ?? u?.email ?? ''), reason, detail, imageId });
   await notify([...(await admins()), ...(p ? await staffOf(p.workshopId) : [])], { title: `Báo cáo mới: ${REPORT_REASON[reason as keyof typeof REPORT_REASON]}`, body: c ? `Hộ chiếu ${showCode(c)}` : 'Không kèm mã hộ chiếu', href: p ? `/xuong/canh-bao/${c}` : '/quan-tri/bao-cao' });
   return { ok: u ? L('Đã nhận báo cáo. Kết quả sẽ hiện ở mục Tin nhắn và yêu cầu.', 'Report received. The outcome will appear under Messages and requests.') : L('Đã nhận báo cáo. CHẠM và xưởng sẽ kiểm tra. Cảm ơn bạn.', 'Report received. CHẠM and the workshop will look into it. Thank you.') };
 });

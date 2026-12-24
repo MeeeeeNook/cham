@@ -130,6 +130,23 @@ export const demo = act(async (fd) => {
 });
 
 /* ---------- Duyệt sản phẩm ---------- */
+/** Sửa tên song ngữ mà không thay đổi hồ sơ, đường dẫn hay quyết định duyệt. */
+export const renameProduct = act(async (fd) => {
+  const me = await actAdmin(), id = mustId(fd);
+  const name = str(fd, 'name', 'tên sản phẩm', { required: true, max: 120 });
+  const nameEn = str(fd, 'nameEn', 'tên sản phẩm tiếng Anh', { max: 156 });
+  await db.transaction(async (tx) => {
+    const [p] = await tx.select().from(products).where(eq(products.id, id)).for('update');
+    if (!p) throw new Oops('Không tìm thấy sản phẩm.');
+    if (String(fd.get('seen')) !== p.updatedAt.toISOString() || String(fd.get('statusSeen')) !== p.status)
+      throw new Oops(L('Sản phẩm vừa được sửa hoặc đổi trạng thái. Tải lại trước khi lưu.', 'The product changed. Reload before saving.'));
+    if (p.nameEn && !nameEn) throw new Oops(L('Giữ tên tiếng Anh của sản phẩm.', 'Keep the English product name.'));
+    if (name === p.name && nameEn === p.nameEn) return;
+    await tx.update(products).set({ name, nameEn, updatedAt: new Date() }).where(eq(products.id, id));
+    await log(me.id, 'Sửa tên sản phẩm', name, { href: `/quan-tri/san-pham/${id}`, detail: `Tên trước: ${p.name} | ${p.nameEn}; giữ trạng thái ${p.status}` }, tx);
+  });
+  redirect(`/quan-tri/san-pham/${id}?luu=1`);
+});
 export const reviewProduct = act(async (fd) => {
   const me = await actAdmin();
   const id = mustId(fd), go = String(fd.get('go'));

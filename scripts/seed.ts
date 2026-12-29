@@ -2,7 +2,7 @@
 import { eq } from 'drizzle-orm';
 import { audits, db, dbUrl, products, settings, workshops } from '@/db';
 import { seedDemo, seedVillages, wipeDemo } from '@/lib/demo';
-import { level } from '@/lib/nhip';
+import { level, levelShown } from '@/lib/nhip';
 import { polishShops } from '@/lib/real';
 import { seedSong } from '@/lib/song';
 
@@ -36,6 +36,7 @@ async function main() {
   // Chỉ thêm khi web đã có xưởng mẫu; cơ sở dữ liệu trống của bài kiểm thì bỏ qua.
   if (has) await once('song_1', seedSong, '[dữ liệu mẫu] Đã thêm bảy xưởng, khách và lượt quét.');
   if (has) await once('song_2', level, '[dữ liệu mẫu] Đã bù lượt quét bảy ngày gần nhất.');
+  if (has) await once('song_3', levelShown, '[dữ liệu mẫu] Đã bù lượt quét cho xưởng xem thử.');
   if (process.env.SEED_DEMO !== '1') return;
   // Đã xóa trong Cài đặt thì không tự nạp lại. Đổi số sau demo_ khi nội dung minh họa thay đổi nhiều.
   const [old] = await db.select().from(settings).where(eq(settings.key, 'demo_seeded'));

@@ -7,7 +7,9 @@ import { sha } from './util';
 
 export const DOT = 'k1', DAY = 864e5, VN = 7 * 36e5;
 /** Số lượt quét mẫu thêm mỗi ngày. */
-const PACE = 72;
+const PACE = 58;
+/** Xưởng mở cho khách xem thử khu quản lý được quét đều hơn, vì biểu đồ của nó ai cũng xem. */
+const SHOWN = 'Gốm Bến Lam', SHOWN_PACE = 14;
 export const rnd = (n: number) => Math.floor(Math.random() * n), one = <T,>(a: T[]) => a[rnd(a.length)];
 export const mix = <T,>(a: T[]) => a.map((x) => [Math.random(), x] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
 /** Một lúc trong ngày, đông nhất buổi trưa và buổi tối, từ 7 tới 22 giờ Việt Nam. */
@@ -31,6 +33,7 @@ async function homes() {
   return new Map(names.map((x) => [x.id, { name: x.name, city: PEOPLE.find((p) => p[0] === x.name)?.[2] ?? 'Hanoi' }]));
 }
 const weigh = (pp: Row[]) => pp.flatMap((p) => (p.ownerId ? [p, p, p] : [p]));
+const shown = (pp: Row[]) => pp.filter((p) => p.snapshot.workshop.name === SHOWN);
 
 /** Mỗi món đồ ở yên một nơi, do ít người quét. Món đã theo khách nước ngoài về thì có lượt quét ở nhà họ. */
 export function scanOf(p: Row, at: number, now: number, owner: Map<string, { name: string; city: string }>): (typeof scans.$inferInsert)[] {
@@ -50,8 +53,8 @@ export async function nhip() {
   if (!mine) return 0; // người khác vừa chạy rồi
   const from = Math.max(prev, now - 14 * DAY), pp = await pool(db);
   if (!pp.length) return 0;
-  const cityOf = await homes(), out: (typeof scans.$inferInsert)[] = [], bag = weigh(pp);
-  for (let t = dayStart(from); t < now; t += DAY) for (let k = Math.round(PACE * busy(t + DAY / 2)); k > 0; k--) { const at = moment(t + DAY / 2); if (at > from) out.push(...scanOf(one(bag), at, now, cityOf)); }
+  const cityOf = await homes(), out: (typeof scans.$inferInsert)[] = [], bags = [[weigh(pp), PACE], [weigh(shown(pp)), SHOWN_PACE]] as const;
+  for (let t = dayStart(from); t < now; t += DAY) for (const [bag, pace] of bags) if (bag.length) for (let k = Math.round(pace * busy(t + DAY / 2)); k > 0; k--) { const at = moment(t + DAY / 2); if (at > from) out.push(...scanOf(one(bag), at, now, cityOf)); }
   for (const part of chunk(out)) await db.insert(scans).values(part);
   if (Math.random() < Math.min(0.9, ((now - from) / DAY) * 0.8)) {
     const [p] = await db.select(COLS).from(passports).innerJoin(workshops, eq(workshops.id, passports.workshopId)).where(and(eq(workshops.nap, DOT), isNull(passports.ownerId), eq(passports.status, 'active'), sql`not exists (select 1 from ${claimRequests} where ${claimRequests.passportId} = ${passports.id})`)).orderBy(sql`random()`).limit(1);
@@ -69,6 +72,19 @@ export async function level() {
   for (let t = dayStart(now) - 6 * DAY; t < now; t += DAY) {
     const [{ n }] = await db.select({ n: count() }).from(scans).where(and(gte(scans.createdAt, new Date(t)), lt(scans.createdAt, new Date(t + DAY)))), bag = weigh(pp.filter((p) => +p.createdAt < t));
     if (bag.length) for (let k = Math.round(92 * busy(t + DAY / 2) * Math.min(1, (now - t) / DAY)) - n; k > 0; k--) out.push(...scanOf(one(bag), Math.min(moment(t + DAY / 2), t + DAY - 1), now, cityOf));
+  }
+  for (const part of chunk(out)) await db.insert(scans).values(part);
+  return out.length;
+}
+
+/** Bù riêng cho xưởng xem thử trong bảy ngày gần nhất. Chạy một lần. */
+export async function levelShown() {
+  const now = Date.now(), pp = shown(await pool(db));
+  if (!pp.length) return 0;
+  const cityOf = await homes(), out: (typeof scans.$inferInsert)[] = [];
+  for (let t = dayStart(now) - 6 * DAY; t < now; t += DAY) {
+    const [{ n }] = await db.select({ n: count() }).from(scans).where(and(eq(scans.workshopId, pp[0].workshopId), gte(scans.createdAt, new Date(t)), lt(scans.createdAt, new Date(t + DAY)))), bag = weigh(pp.filter((p) => +p.createdAt < t));
+    if (bag.length) for (let k = Math.round(16 * busy(t + DAY / 2) * Math.min(1, (now - t) / DAY)) - n; k > 0; k--) out.push(...scanOf(one(bag), Math.min(moment(t + DAY / 2), t + DAY - 1), now, cityOf));
   }
   for (const part of chunk(out)) await db.insert(scans).values(part);
   return out.length;

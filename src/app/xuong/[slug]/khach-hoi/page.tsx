@@ -1,6 +1,6 @@
 import { getF, metaT } from '@/lib/lang';
 import Link from 'next/link';
-import { and, count, desc, eq, sql } from 'drizzle-orm';
+import { and, count, desc, eq, like, sql } from 'drizzle-orm';
 import { answer, closeInquiry, decideClaim } from '@/actions/community';
 import { ActButton, Field, Form, Sheet, Submit } from '@/components/client';
 import { Bar, Empty } from '@/components/ui';
@@ -13,7 +13,7 @@ export const generateMetadata = metaT('Khách hỏi');
 const KIND = { question: 'Câu hỏi', visit: 'Xin đến thăm', wholesale: 'Mua số lượng lớn' } as const;
 export default async function Page({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: SP }) {
   const { T, ago, day } = await getF();
-  const { workshop: w, user } = await pageWorkshop((await params).slug), only = user.guest ? eq(inquiries.contact, 'xemthu@cham.test') : undefined, muc = one((await searchParams).muc), ma = muc === 'ma', done = muc === 'xong';
+  const { workshop: w, user } = await pageWorkshop((await params).slug), only = user.guest ? like(inquiries.contact, '%@cham.test') : undefined, muc = one((await searchParams).muc), ma = muc === 'ma', done = muc === 'xong';
   const [[a], [c], qs, cs] = await Promise.all([
     db.select({ n: count() }).from(inquiries).where(and(eq(inquiries.workshopId, w.id), eq(inquiries.status, 'new'), only)), db.select({ n: count() }).from(claimRequests).where(and(eq(claimRequests.workshopId, w.id), eq(claimRequests.status, 'open'), user.guest ? sql`false` : undefined)),
     ma ? [] : db.query.inquiries.findMany({ where: and(eq(inquiries.workshopId, w.id), done ? undefined : eq(inquiries.status, 'new'), only), orderBy: desc(inquiries.createdAt), limit: 100, with: { product: { columns: { name: true } } } }),

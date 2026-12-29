@@ -24,6 +24,7 @@ export const users = pgTable('users', {
   address: text('address'),
   province: text('province'),
   demo: boolean('demo').notNull().default(false),
+  nap: text('nap'), // đợt nạp dữ liệu mẫu; để trống là người dùng tự tạo
   guest: boolean('guest').notNull().default(false), // tài khoản xem thử: xem được hết, không lưu được gì
   createdAt: created(),
 });
@@ -120,6 +121,7 @@ export const workshops = pgTable('workshops', {
   bankAccount: text('bank_account'),
   bankHolder: text('bank_holder'),
   demo: boolean('demo').notNull().default(false),
+  nap: text('nap'), // đợt nạp dữ liệu mẫu; để trống là người dùng tự tạo
   createdAt: created(),
 });
 
@@ -339,6 +341,7 @@ export const posts = pgTable('posts', {
   featured: boolean('featured').notNull().default(false),
   views: integer('views').notNull().default(0),
   demo: boolean('demo').notNull().default(false),
+  nap: text('nap'), // đợt nạp dữ liệu mẫu; để trống là người dùng tự tạo
   publishedAt: at('published_at'),
   createdAt: created(),
   updatedAt: at('updated_at').notNull().defaultNow(),

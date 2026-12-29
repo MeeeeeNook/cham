@@ -50,6 +50,13 @@
       "when": 1798527115843,
       "tag": "0006_app_ghi_chip",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798528970965,
+      "tag": "0007_du_lieu_mau",
+      "breakpoints": true
     }
   ]
 }

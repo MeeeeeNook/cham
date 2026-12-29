@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { after } from 'next/server';
 import { desc, eq } from 'drizzle-orm';
 import { Icon } from '@/components/icon';
 import { hasDemo } from '@/components/site';
@@ -6,11 +7,13 @@ import { Photo, PostCard, ProductCard, productHref, ShopCard } from '@/component
 import { db, posts, products, villages, workshops } from '@/db';
 import { getF, getLang } from '@/lib/lang';
 import { byCraft, countBy, postWith, published, shopsQuery, shown } from '@/lib/shop';
+import { nhip } from '@/lib/nhip';
 export async function generateMetadata() {
   const en = (await getLang()) === 'en';
   return { title: { absolute: en ? 'CHẠM – Vietnamese handicrafts and the people who make them' : 'CHẠM – Đồ thủ công Việt Nam và người làm ra chúng' }, description: en ? 'Scan the tag on a Vietnamese handmade piece to see who made it, where and how.' : 'Quét tem trên món đồ thủ công để biết ai làm, ở đâu, bằng gì và có đúng là hàng thật không.' };
 }
 export default async function Home() {
+  after(() => nhip().catch((e) => console.error('[nhịp]', e.message)));
   const { t, c, craftName } = await getF(), demo = await hasDemo();
   const [items, shops, ks, ns, art, vs] = await Promise.all([
     db.query.products.findMany({ where: shown(), orderBy: desc(products.createdAt), limit: 40, with: { images: { orderBy: (i, { asc }) => asc(i.position), limit: 1 }, workshop: { columns: { name: true, province: true } } } }),

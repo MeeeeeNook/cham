@@ -213,6 +213,7 @@ dialog.sheet{border:0;padding:0;margin:auto 0 0;width:100%;max-width:100%;border
 .duo2 b,.duo2 small{position:relative}
 
 /* kho hàng */
+.chip i{font-style:normal;opacity:.7}
 .stock>p:first-child{font-size:17px} .stock>p>b{font:700 54px/1 var(--disp);font-variant-numeric:tabular-nums;margin-right:4px}
 .do3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px;max-width:560px} .do3 a{display:grid;justify-items:center;gap:7px;background:var(--cham);color:#fff;border-radius:14px;padding:16px 6px 13px;font-weight:600;font-size:15px} .do3 a:active{background:var(--cham-d)}
 .qty{font:700 28px/1 var(--disp);font-variant-numeric:tabular-nums} .qty.z{color:#9aa4bd}
@@ -225,7 +226,7 @@ dialog.sheet{border:0;padding:0;margin:auto 0 0;width:100%;max-width:100%;border
 
 @media (max-width:899px){
   .portal .bar{background:#fff} .portal .bar h1{font:700 27px/1.1 var(--disp);color:var(--cham)}
-  .portal .card,.portal .list,.portal .panel{border-radius:0;background:none;padding-left:0;padding-right:0} .portal .list>*{padding-left:0;padding-right:0} .portal .panel{padding-top:0} .portal .card{padding-top:2px;padding-bottom:2px} .chip i{font-style:normal;opacity:.7} .portal .panel:not(.flat)>.tb{margin:0} .portal .tb>a{padding-left:0;padding-right:0} .portal .kpi{border-radius:14px;border:1px solid var(--line)}
+  .portal .card,.portal .list,.portal .panel{border-radius:0;background:none;padding-left:0;padding-right:0} .portal .list>*{padding-left:0;padding-right:0} .portal .panel{padding-top:0} .portal .card{padding-top:2px;padding-bottom:2px} .portal .panel:not(.flat)>.tb{margin:0} .portal .tb>a{padding-left:0;padding-right:0} .portal .kpi{border-radius:14px;border:1px solid var(--line)}
   .tabs a.main i{border-radius:50%;width:54px;height:54px;margin-top:-26px}
   .auth{align-content:start;padding-top:0} .auth .cover{background:var(--cham);color:#fff;margin:0 calc(var(--pad)*-1) 6px;padding:calc(var(--sat) + 22px) var(--pad) 30px;position:relative} .auth .cover>*{position:relative} .auth .cover>svg.weave{position:absolute;inset:0;width:100%;height:100%;opacity:.07}
   .auth .cover .logo{color:#fff} .auth .cover h1{font:700 40px/1.05 var(--disp);margin-top:44px} .auth .cover p{color:#c9d3ec;margin-top:6px} .auth .cover .pop>summary:hover{background:none} .auth .cover .pop>div{color:var(--ink)}

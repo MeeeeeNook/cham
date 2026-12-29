@@ -1,8 +1,10 @@
 // Nạp danh sách làng nghề, và dữ liệu minh họa đúng một lần khi SEED_DEMO=1.
-import { and, eq, isNull } from 'drizzle-orm';
-import { audits, db, dbUrl, passports, products, settings, stockMoves, workshops } from '@/db';
+import { eq, sql } from 'drizzle-orm';
+import { audits, db, dbUrl, products, settings, workshops } from '@/db';
 import { seedDemo, seedVillages, wipeDemo } from '@/lib/demo';
+import { level, levelShown } from '@/lib/nhip';
 import { polishShops } from '@/lib/real';
+import { seedSong } from '@/lib/song';
 
 async function once(key: string, run: () => Promise<unknown>, say: string) {
   const [mark] = await db.insert(settings).values({ key, value: new Date().toISOString() }).onConflictDoNothing().returning();
@@ -24,15 +26,14 @@ async function dropDesign() {
     console.log(`[tên] ${r.name} -> ${name} | ${r.en} -> ${en}`);
   }
 }
-/** Sổ kho cho năm xưởng có sẵn: chia chỗ để và vài lượt xuất, để trang Kho không trống trơn. */
+/** Sổ kho cho các xưởng mẫu: chia chỗ để và vài lượt xuất, để trang Kho không trống trơn. Làm gọn trong ba câu lệnh vì có cả nghìn chiếc. */
 async function stockDemo() {
-  const spots = ['Kệ 1', 'Kệ 2', 'Cửa hàng Hàng Gai'], day = 864e5;
-  const rows = await db.select({ id: passports.id, w: passports.workshopId, serial: passports.serial, own: passports.ownerId }).from(passports).innerJoin(workshops, eq(workshops.id, passports.workshopId)).where(and(eq(workshops.demo, true), eq(passports.place, ''), isNull(passports.outAt)));
-  for (const r of rows) {
-    const place = spots[r.serial % 3], out = !r.own && r.serial % 4 === 1, at = new Date(Date.now() - ((r.serial * 37) % 26 + 1) * day);
-    await db.update(passports).set({ place, ...(out ? { outAt: at, outWhy: r.serial % 9 === 0 ? 'gift' : 'sold' } : {}) }).where(eq(passports.id, r.id));
-    if (out) await db.insert(stockMoves).values({ workshopId: r.w, passportId: r.id, kind: 'out', why: r.serial % 9 === 0 ? 'gift' : 'sold', place, createdAt: at });
-  }
+  const mine = sql`p.workshop_id in (select id from cham.workshops where demo or nap is not null) and p.place = '' and p.out_at is null`;
+  await db.execute(sql`update cham.passports p set place = (array['Kệ 1', 'Kệ 2', 'Cửa hàng Hàng Gai'])[p.serial % 3 + 1],
+    out_at = case when p.owner_id is null and p.status = 'active' and p.serial % 4 = 1 then greatest(p.created_at + interval '3 hours', now() - make_interval(days => (p.serial * 37) % 26 + 1)) end,
+    out_why = case when p.owner_id is null and p.status = 'active' and p.serial % 4 = 1 then case when p.serial % 9 = 0 then 'gift' else 'sold' end else '' end where ${mine}`);
+  await db.execute(sql`update cham.passports set out_at = null, out_why = '' where out_at > now()`);
+  await db.execute(sql`insert into cham.stock_moves (workshop_id, passport_id, kind, why, place, created_at) select workshop_id, id, 'out', out_why, place, out_at from cham.passports p where out_at is not null and not exists (select 1 from cham.stock_moves m where m.passport_id = p.id) order by out_at`);
 }
 async function main() {
   if (!dbUrl()) return;
@@ -40,12 +41,17 @@ async function main() {
   await once('villages_3', seedVillages, '[làng nghề] Đã cập nhật danh sách.');
   await once('ten_san_pham_1', dropDesign, '[tên] Đã bỏ chữ “Thiết kế” trong tên sản phẩm.');
   await once('xuong_anh_that_1', polishShops, '[xưởng] Đã thay ảnh thật và gỡ nhãn minh họa.');
-  if (process.env.SEED_DEMO !== '1') return;
   const has = (await db.select({ id: workshops.id }).from(workshops).where(eq(workshops.demo, true)).limit(1)).length > 0;
+  // Chỉ thêm khi web đã có xưởng mẫu; cơ sở dữ liệu trống của bài kiểm thì bỏ qua.
+  if (has) await once('song_1', seedSong, '[dữ liệu mẫu] Đã thêm bảy xưởng, khách và lượt quét.');
+  if (has) await once('song_2', level, '[dữ liệu mẫu] Đã bù lượt quét bảy ngày gần nhất.');
+  if (has) await once('song_3', levelShown, '[dữ liệu mẫu] Đã bù lượt quét cho xưởng xem thử.');
+  if (has) await once('kho_mau_1', stockDemo, '[kho] Đã chia chỗ để cho các xưởng mẫu.');
+  if (process.env.SEED_DEMO !== '1') return;
   // Đã xóa trong Cài đặt thì không tự nạp lại. Đổi số sau demo_ khi nội dung minh họa thay đổi nhiều.
   const [old] = await db.select().from(settings).where(eq(settings.key, 'demo_seeded'));
   if (!has && old) return;
   await once('demo_4', async () => { if (has) await wipeDemo(); await seedDemo(); await db.insert(settings).values({ key: 'demo_seeded', value: 'v4' }).onConflictDoNothing(); }, '[minh họa] Đã nạp năm xưởng, 22 món và bài viết.');
-  await once('kho_mau_1', stockDemo, '[kho] Đã chia chỗ để cho năm xưởng có sẵn.');
+  await once('kho_mau_1', stockDemo, '[kho] Đã chia chỗ để cho các xưởng mẫu.');
 }
 main().then(() => process.exit(0), (e) => { console.error('[nạp dữ liệu]', e); process.exit(0); });

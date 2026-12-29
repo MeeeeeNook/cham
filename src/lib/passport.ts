@@ -52,9 +52,9 @@ export async function planOf(workshopId: string, tx: Tx | typeof db = db) {
   return { sub: sub ?? null, plan: sub ? PLANS[sub.plan] : null, name: sub ? PLANS[sub.plan].name : 'Dùng thử', used: n, limit, left: Math.max(0, limit - n), nfc: sub ? PLANS[sub.plan].nfc : false };
 }
 
-export async function issueBatch(o: { workshopId: string; productId: string; quantity: number; madeOn: string; note: string; userId: string; at?: Date }) {
+export async function issueBatch(o: { workshopId: string; productId: string; quantity: number; madeOn: string; note: string; userId: string; at?: Date; tx?: Tx }) {
   if (o.quantity > MAX_BATCH) throw new Oops(`Mỗi lô tối đa ${MAX_BATCH} hộ chiếu. Chia thành nhiều lô giúp nhé.`);
-  return db.transaction(async (tx) => {
+  const run = async (tx: Tx) => {
     // Khóa dòng xưởng để hai người cấp cùng lúc không vượt hạn mức hay trùng số thứ tự.
     await tx.select({ id: workshops.id }).from(workshops).where(eq(workshops.id, o.workshopId)).for('update');
     const plan = await planOf(o.workshopId, tx);
@@ -89,7 +89,8 @@ export async function issueBatch(o: { workshopId: string; productId: string; qua
     const detail = snapshot.workshop.name;
     await tx.insert(passportEvents).values(made.map((m) => ({ passportId: m.id, type: 'issued' as const, detail, actorId: o.userId, prevHash: m.h, hash: eventHash(m.h, 'issued', detail, at), at })));
     return batch;
-  });
+  };
+  return o.tx ? run(o.tx) : db.transaction(run);
 }
 
 export type Risk = { cities: number; people: number; watch: boolean };

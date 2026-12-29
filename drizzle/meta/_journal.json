@@ -54,8 +54,15 @@
     {
       "idx": 7,
       "version": "7",
-      "when": 1798529241192,
-      "tag": "0007_kho_hang",
+      "when": 1798528970965,
+      "tag": "0007_du_lieu_mau",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798533512317,
+      "tag": "0008_kho_hang",
       "breakpoints": true
     }
   ]

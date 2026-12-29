@@ -1,5 +1,5 @@
 {
-  "id": "270fcadc-7b06-434b-af4b-7ea3abd4ac8a",
+  "id": "846ad0c1-7329-49d6-b4dc-601d99d6ac07",
   "prevId": "fcced6f0-646b-4c10-9d61-42b03be66256",
   "version": "7",
   "dialect": "postgresql",
@@ -1409,12 +1409,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "workshop_id": {
-          "name": "workshop_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "code": {
           "name": "code",
           "type": "text",
@@ -1457,20 +1451,6 @@
           "schemaTo": "cham",
           "columnsFrom": [
             "admin_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "nfc_writers_workshop_id_workshops_id_fk": {
-          "name": "nfc_writers_workshop_id_workshops_id_fk",
-          "tableFrom": "nfc_writers",
-          "tableTo": "workshops",
-          "schemaTo": "cham",
-          "columnsFrom": [
-            "workshop_id"
           ],
           "columnsTo": [
             "id"
@@ -2140,32 +2120,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "place": {
-          "name": "place",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "out_at": {
-          "name": "out_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "out_why": {
-          "name": "out_why",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "seen_at": {
-          "name": "seen_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2586,6 +2540,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "nap": {
+          "name": "nap",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "published_at": {
           "name": "published_at",
@@ -3919,167 +3879,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "cham.stock_moves": {
-      "name": "stock_moves",
-      "schema": "cham",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "stock_moves_id_seq",
-            "schema": "cham",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "workshop_id": {
-          "name": "workshop_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "passport_id": {
-          "name": "passport_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "why": {
-          "name": "why",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "place": {
-          "name": "place",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "moves_workshop": {
-          "name": "moves_workshop",
-          "columns": [
-            {
-              "expression": "workshop_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "moves_passport": {
-          "name": "moves_passport",
-          "columns": [
-            {
-              "expression": "passport_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "stock_moves_workshop_id_workshops_id_fk": {
-          "name": "stock_moves_workshop_id_workshops_id_fk",
-          "tableFrom": "stock_moves",
-          "tableTo": "workshops",
-          "schemaTo": "cham",
-          "columnsFrom": [
-            "workshop_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "stock_moves_passport_id_passports_id_fk": {
-          "name": "stock_moves_passport_id_passports_id_fk",
-          "tableFrom": "stock_moves",
-          "tableTo": "passports",
-          "schemaTo": "cham",
-          "columnsFrom": [
-            "passport_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "stock_moves_user_id_users_id_fk": {
-          "name": "stock_moves_user_id_users_id_fk",
-          "tableFrom": "stock_moves",
-          "tableTo": "users",
-          "schemaTo": "cham",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "cham.subscriptions": {
       "name": "subscriptions",
       "schema": "cham",
@@ -4355,6 +4154,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "nap": {
+          "name": "nap",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "guest": {
           "name": "guest",
@@ -4748,6 +4553,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "nap": {
+          "name": "nap",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

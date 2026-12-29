@@ -19,6 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: en ? 'CHẠM – Digital passports for Vietnamese handicrafts' : 'CHẠM – Hộ chiếu số cho hàng thủ công Việt', template: '%s | CHẠM' },
     description: en ? 'Scan the tag to see who made a piece, what it is made of and which village it comes from.' : 'Quét tem để biết ai làm ra món đồ, làm bằng gì, ở làng nghề nào.',
     manifest: '/icon-cham.webmanifest', applicationName: 'CHẠM', appleWebApp: { capable: true, title: 'CHẠM', statusBarStyle: 'default' }, formatDetection: { telephone: false },
+    robots: { index: false, follow: false }, // chưa ra mắt: tạm không cho máy tìm kiếm đưa vào kết quả
     openGraph: { siteName: 'CHẠM', images: ['/web/chia-se.jpg'] },
   };
 }

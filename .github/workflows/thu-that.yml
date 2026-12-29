@@ -1,0 +1,51 @@
+# Nhánh thử, không gộp vào main. Mọi khóa ở đây là khóa giả.
+name: thu-e2e
+on:
+  push:
+    branches: [thu-that]
+permissions:
+  contents: read
+jobs:
+  thu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: cham, POSTGRES_PASSWORD: cham, POSTGRES_DB: cham }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U cham" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://cham:cham@localhost:5432/cham
+      SETUP_TOKEN: thu-khoi-tao-123
+      ADMIN_CODES: THUMAQUANTRI01,THUMAQUANTRI02
+      ANTHROPIC_API_KEY: thu
+      ANTHROPIC_BASE_URL: http://localhost:3199
+      SEPAY_API_KEY: thu
+      INSECURE_COOKIE: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Chạy máy chủ
+        run: |
+          npm start > server.log 2>&1 &
+          for i in $(seq 60); do curl -fsS -o /dev/null http://localhost:3000/ && exit 0; sleep 1; done
+          cat server.log; exit 1
+      - name: e2e
+        env: { BASE: 'http://localhost:3000', SHOTS: anh }
+        run: node tests/e2e.mjs
+      - if: always()
+        run: tail -80 server.log || true
+      - if: always()
+        run: tar czf anh.tgz anh || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'anh', path: anh.tgz, if-no-files-found: ignore, retention-days: 7 }

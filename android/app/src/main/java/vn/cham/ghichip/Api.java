@@ -1,5 +1,6 @@
 package vn.cham.ghichip;
 
+import android.webkit.CookieManager;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -28,6 +29,9 @@ final class Api implements ChipWriter.Server {
         }
     }
 
+    /** Cùng tên máy với phần web, để vé qua cổng dùng được cho cả hai. */
+    static volatile String agent;
+
     private final String base, token;
     private String key = "workshop", target = "";
 
@@ -44,7 +48,40 @@ final class Api implements ChipWriter.Server {
         return a;
     }
 
+    /** Lớp chặn bot của máy chủ web hỏi lại máy này. Khác với lỗi của CHẠM, thử lại thường là qua. */
+    private static final class Challenged extends ChipException {
+        Challenged() {
+            super("Máy chủ web đang kiểm tra kết nối của máy này. Vào mục Vào xưởng của tôi trong app một lần, hoặc đổi Wi-Fi sang 4G, rồi thử lại.");
+        }
+    }
+
     JSONObject call(String op, String... kv) throws ChipException {
+        for (int i = 0; ; i++) {
+            try {
+                return once(op, kv);
+            } catch (Challenged e) {
+                if (i == 3) throw e;
+                try {
+                    Thread.sleep(700L << i);
+                } catch (InterruptedException x) {
+                    throw e;
+                }
+            }
+        }
+    }
+
+    /** Dùng chung vé qua cổng mà phần web trong app đã có. Chỉ lấy đúng vé đó, không gửi kèm phiên đăng nhập. */
+    private static void pass(HttpURLConnection c, String base) {
+        try {
+            String all = CookieManager.getInstance().getCookie(base);
+            if (all == null) return;
+            for (String x : all.split(";")) if (x.trim().startsWith("_vcrcs=")) c.setRequestProperty("Cookie", x.trim());
+        } catch (RuntimeException e) {
+            // máy không có WebView thì thôi
+        }
+    }
+
+    private JSONObject once(String op, String... kv) throws ChipException {
         HttpURLConnection c = null;
         try {
             JSONObject o = new JSONObject().put("op", op);
@@ -56,9 +93,12 @@ final class Api implements ChipWriter.Server {
             c.setRequestMethod("POST");
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            if (agent != null) c.setRequestProperty("User-Agent", agent);
+            pass(c, base);
             if (token != null) c.setRequestProperty("Authorization", "Bearer " + token);
             c.getOutputStream().write(o.toString().getBytes(StandardCharsets.UTF_8));
             int code = c.getResponseCode();
+            if (code == 403 && c.getHeaderField("x-vercel-mitigated") != null) throw new Challenged();
             InputStream in = code < 400 ? c.getInputStream() : c.getErrorStream();
             ByteArrayOutputStream b = new ByteArrayOutputStream();
             byte[] buf = new byte[4096];

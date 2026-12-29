@@ -225,6 +225,7 @@ public class AppActivity extends Activity implements NfcAdapter.ReaderCallback {
         s.setAllowContentAccess(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setUserAgentString(s.getUserAgentString() + " ChamApp/2");
+        Api.agent = s.getUserAgentString();
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.addJavascriptInterface(new Bridge(), "ChamApp");
         web.setWebViewClient(new WebViewClient() {

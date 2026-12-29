@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { audits, db, dbUrl, products, settings, workshops } from '@/db';
 import { seedDemo, seedVillages, wipeDemo } from '@/lib/demo';
 import { polishShops } from '@/lib/real';
+import { seedSong } from '@/lib/song';
 
 async function once(key: string, run: () => Promise<unknown>, say: string) {
   const [mark] = await db.insert(settings).values({ key, value: new Date().toISOString() }).onConflictDoNothing().returning();
@@ -30,8 +31,10 @@ async function main() {
   await once('villages_3', seedVillages, '[làng nghề] Đã cập nhật danh sách.');
   await once('ten_san_pham_1', dropDesign, '[tên] Đã bỏ chữ “Thiết kế” trong tên sản phẩm.');
   await once('xuong_anh_that_1', polishShops, '[xưởng] Đã thay ảnh thật và gỡ nhãn minh họa.');
-  if (process.env.SEED_DEMO !== '1') return;
   const has = (await db.select({ id: workshops.id }).from(workshops).where(eq(workshops.demo, true)).limit(1)).length > 0;
+  // Chỉ thêm khi web đã có xưởng mẫu; cơ sở dữ liệu trống của bài kiểm thì bỏ qua.
+  if (has) await once('song_1', seedSong, '[dữ liệu mẫu] Đã thêm bảy xưởng, khách và lượt quét.');
+  if (process.env.SEED_DEMO !== '1') return;
   // Đã xóa trong Cài đặt thì không tự nạp lại. Đổi số sau demo_ khi nội dung minh họa thay đổi nhiều.
   const [old] = await db.select().from(settings).where(eq(settings.key, 'demo_seeded'));
   if (!has && old) return;

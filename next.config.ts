@@ -10,6 +10,7 @@ const config: NextConfig = {
   },
   async headers() {
     return [
+      { source: '/cham-ghi-chip.apk', headers: [{ key: 'Content-Type', value: 'application/vnd.android.package-archive' }, { key: 'Content-Disposition', value: 'attachment; filename="cham-ghi-chip.apk"' }] },
       {
         source: '/(.*)',
         headers: [

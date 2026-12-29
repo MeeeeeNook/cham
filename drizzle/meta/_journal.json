@@ -43,6 +43,13 @@
       "when": 1798125913889,
       "tag": "0005_nguon_anh",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798527115843,
+      "tag": "0006_app_ghi_chip",
+      "breakpoints": true
     }
   ]
 }

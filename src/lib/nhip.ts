@@ -1,11 +1,13 @@
 import 'server-only';
-import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, count, eq, gte, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import { batches, claimRequests, db, passports, scans, settings, users, workshops, type Tx } from '@/db';
 import { PEOPLE } from './more-shops';
 import { addEvent } from './passport';
 import { sha } from './util';
 
 export const DOT = 'k1', DAY = 864e5, VN = 7 * 36e5;
+/** Số lượt quét mẫu thêm mỗi ngày. */
+const PACE = 72;
 export const rnd = (n: number) => Math.floor(Math.random() * n), one = <T,>(a: T[]) => a[rnd(a.length)];
 export const mix = <T,>(a: T[]) => a.map((x) => [Math.random(), x] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
 /** Một lúc trong ngày, đông nhất buổi trưa và buổi tối, từ 7 tới 22 giờ Việt Nam. */
@@ -23,6 +25,13 @@ const COLS = { id: passports.id, workshopId: passports.workshopId, productId: pa
 export const pool = (tx: Tx | typeof db): Promise<Row[]> => tx.select(COLS).from(passports).innerJoin(batches, eq(batches.id, passports.batchId)).innerJoin(workshops, eq(workshops.id, passports.workshopId)).where(and(eq(passports.status, 'active'), or(eq(workshops.nap, DOT), and(eq(workshops.demo, true), eq(batches.note, 'Lô bổ sung')))));
 
 const CITY = PEOPLE.map((p) => p[2]);
+/** Khách của hộ chiếu mẫu ở đâu, để lượt quét của món đó nằm đúng chỗ. */
+async function homes() {
+  const names = await db.select({ id: passports.id, name: users.name }).from(passports).innerJoin(users, eq(users.id, passports.ownerId)).where(eq(users.nap, DOT));
+  return new Map(names.map((x) => [x.id, { name: x.name, city: PEOPLE.find((p) => p[0] === x.name)?.[2] ?? 'Hanoi' }]));
+}
+const weigh = (pp: Row[]) => pp.flatMap((p) => (p.ownerId ? [p, p, p] : [p]));
+
 /** Mỗi món đồ ở yên một nơi, do ít người quét. Món đã theo khách nước ngoài về thì có lượt quét ở nhà họ. */
 export function scanOf(p: Row, at: number, now: number, owner: Map<string, { name: string; city: string }>): (typeof scans.$inferInsert)[] {
   if (at > now || at < +p.createdAt) return [];
@@ -41,14 +50,26 @@ export async function nhip() {
   if (!mine) return 0; // người khác vừa chạy rồi
   const from = Math.max(prev, now - 14 * DAY), pp = await pool(db);
   if (!pp.length) return 0;
-  const names = await db.select({ id: passports.id, name: users.name }).from(passports).innerJoin(users, eq(users.id, passports.ownerId)).where(eq(users.nap, DOT)), cityOf = new Map(names.map((x) => [x.id, { name: x.name, city: PEOPLE.find((p) => p[0] === x.name)?.[2] ?? 'Hanoi' }]));
-  const out: (typeof scans.$inferInsert)[] = [], bag = pp.flatMap((p) => (p.ownerId ? [p, p, p] : [p]));
-  for (let t = dayStart(from); t < now; t += DAY) for (let k = Math.round(34 * busy(t + DAY / 2)); k > 0; k--) { const at = moment(t + DAY / 2); if (at > from) out.push(...scanOf(one(bag), at, now, cityOf)); }
+  const cityOf = await homes(), out: (typeof scans.$inferInsert)[] = [], bag = weigh(pp);
+  for (let t = dayStart(from); t < now; t += DAY) for (let k = Math.round(PACE * busy(t + DAY / 2)); k > 0; k--) { const at = moment(t + DAY / 2); if (at > from) out.push(...scanOf(one(bag), at, now, cityOf)); }
   for (const part of chunk(out)) await db.insert(scans).values(part);
   if (Math.random() < Math.min(0.9, ((now - from) / DAY) * 0.8)) {
     const [p] = await db.select(COLS).from(passports).innerJoin(workshops, eq(workshops.id, passports.workshopId)).where(and(eq(workshops.nap, DOT), isNull(passports.ownerId), eq(passports.status, 'active'), sql`not exists (select 1 from ${claimRequests} where ${claimRequests.passportId} = ${passports.id})`)).orderBy(sql`random()`).limit(1);
     const [u] = await db.select({ id: users.id }).from(users).where(and(eq(users.nap, DOT), isNotNull(users.province))).orderBy(sql`random()`).limit(1);
     if (p && u) await db.transaction(async (tx) => { const at = new Date(now - rnd(60) * 6e4); const [ok] = await tx.update(passports).set({ ownerId: u.id, claimedAt: at }).where(and(eq(passports.id, p.id), isNull(passports.ownerId))).returning({ id: passports.id }); if (ok) await addEvent(tx, p, 'claimed', '', u.id, at); });
   }
+  return out.length;
+}
+
+/** Bù lượt quét mẫu cho bảy ngày gần nhất, để đường biểu đồ không tụt sau ngày lượt quét cũ dừng lại. Chạy một lần. */
+export async function level() {
+  const now = Date.now(), pp = await pool(db);
+  if (!pp.length) return 0;
+  const cityOf = await homes(), out: (typeof scans.$inferInsert)[] = [];
+  for (let t = dayStart(now) - 6 * DAY; t < now; t += DAY) {
+    const [{ n }] = await db.select({ n: count() }).from(scans).where(and(gte(scans.createdAt, new Date(t)), lt(scans.createdAt, new Date(t + DAY)))), bag = weigh(pp.filter((p) => +p.createdAt < t));
+    if (bag.length) for (let k = Math.round(92 * busy(t + DAY / 2) * Math.min(1, (now - t) / DAY)) - n; k > 0; k--) out.push(...scanOf(one(bag), Math.min(moment(t + DAY / 2), t + DAY - 1), now, cityOf));
+  }
+  for (const part of chunk(out)) await db.insert(scans).values(part);
   return out.length;
 }

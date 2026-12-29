@@ -1,0 +1,41 @@
+From cafc6600c5b93d755ce267ac5697d9fd6c435e63 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 02:18:05 +0000
+Subject: [PATCH] Show festival dates on phones
+
+The date used the class dt, which globals.css hides below desktop width.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/app/(khach)/kham-pha/lich/page.tsx | 2 +-
+ src/app/site.css                       | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/app/(khach)/kham-pha/lich/page.tsx b/src/app/(khach)/kham-pha/lich/page.tsx
+index 7c9b491..243a007 100644
+--- a/src/app/(khach)/kham-pha/lich/page.tsx
++++ b/src/app/(khach)/kham-pha/lich/page.tsx
+@@ -13,6 +13,6 @@ export default async function Page() {
+   const list = FEASTS.flatMap((f) => [y0 - 1, y0, y0 + 1].map((y) => ({ f, at: lunarToSolar(f.d, f.m, y), end: lunarToSolar(f.to ?? f.d, f.m, y) }))).filter((x) => +x.end > now).sort((a, b) => +a.at - +b.at).filter((x, i, a) => a.findIndex((z) => z.f === x.f) === i);
+   const mk = [y0 - 1, y0, y0 + 1].flatMap((y) => Array.from({ length: 12 }, (_, i) => i + 1).flatMap((m) => MARKET.filter((d) => d < 30 || hasDay30(m, y)).map((d) => ({ d, m, at: lunarToSolar(d, m, y) })))).filter((x) => +x.at > now).sort((a, b) => +a.at - +b.at).slice(0, 6);
+   return <main className="wrap" style={{ paddingBottom: 48 }}><Crumbs items={[[t('Khám phá', 'Explore'), '/kham-pha'], [t('Lịch làng nghề', 'Craft calendar')]]} /><div className="head" style={{ paddingTop: 4 }}><h1>{t('Lịch làng nghề', 'Craft calendar')}</h1><p>{t('Hội làng và phiên chợ tính theo âm lịch, nên mỗi năm một ngày khác. Dưới đây là lần tới, đã đổi sang ngày dương.', 'Village festivals and markets follow the lunar calendar, so the date moves every year. These are the next ones, converted for you.')}</p></div>
+-    <div className="pdw"><section><h2 style={{ marginBottom: 6 }}>{t('Hội làng, giỗ tổ nghề', 'Festivals and founders’ days')}</h2><ol className="feast">{list.map(({ f, at, end }) => <li key={f.name[0]}><span className="dt">{say(at, { day: 'numeric', month: 'numeric' })}<small>{say(at, { weekday: 'long' })}, {at.getFullYear()}</small></span><div className="stack s"><h3>{c(...f.name)}</h3><p>{c(...f.say)}</p><p className="small muted">{t(`Âm lịch: ngày ${f.d}${f.to ? ` tới ${f.to}` : ''} tháng ${f.m}`, `Lunar: day ${f.d}${f.to ? ` to ${f.to}` : ''} of month ${f.m}`)}{f.to ? t(`, tới hết ${say(end, { day: 'numeric', month: 'numeric' })}`, `, until ${say(end, { day: 'numeric', month: 'long' })}`) : ''}. {vs.get(f.v) && <Link className="link" href={`/lang-nghe/${f.v}`}>{t(`Làng ${vs.get(f.v)!.name}, ${vs.get(f.v)!.province}`, `${vs.get(f.v)!.name}, ${vs.get(f.v)!.province}`)}</Link>}</p></div></li>)}</ol></section>
++    <div className="pdw"><section><h2 style={{ marginBottom: 6 }}>{t('Hội làng, giỗ tổ nghề', 'Festivals and founders’ days')}</h2><ol className="feast">{list.map(({ f, at, end }) => <li key={f.name[0]}><span className="ngay">{say(at, { day: 'numeric', month: 'numeric' })}<small>{say(at, { weekday: 'long' })}, {at.getFullYear()}</small></span><div className="stack s"><h3>{c(...f.name)}</h3><p>{c(...f.say)}</p><p className="small muted">{t(`Âm lịch: ngày ${f.d}${f.to ? ` tới ${f.to}` : ''} tháng ${f.m}`, `Lunar: day ${f.d}${f.to ? ` to ${f.to}` : ''} of month ${f.m}`)}{f.to ? t(`, tới hết ${say(end, { day: 'numeric', month: 'numeric' })}`, `, until ${say(end, { day: 'numeric', month: 'long' })}`) : ''}. {vs.get(f.v) && <Link className="link" href={`/lang-nghe/${f.v}`}>{t(`Làng ${vs.get(f.v)!.name}, ${vs.get(f.v)!.province}`, `${vs.get(f.v)!.name}, ${vs.get(f.v)!.province}`)}</Link>}</p></div></li>)}</ol></section>
+       <aside className="pda"><div className="plan"><h2 style={{ fontSize: 21 }}>{t('Chợ nón làng Chuông', 'Chuông hat market')}</h2><p className="small">{t('Họp ngày 4, 10, 14, 24, 30 âm lịch, từ tờ mờ sáng tới khoảng 7 giờ. Có nơi ghi thêm ngày 20.', 'Held on lunar days 4, 10, 14, 24 and 30, from first light until about 7 am. Some sources add day 20.')}</p><ul className="stack s" style={{ listStyle: 'none', padding: 0, margin: 0 }}>{mk.map((x) => <li key={+x.at}><b>{say(x.at, { weekday: 'long', day: 'numeric', month: en ? 'long' : 'numeric' })}</b> <span className="small muted">{t(`(${x.d}/${x.m} âm)`, `(lunar ${x.d}/${x.m})`)}</span></li>)}</ul><Link className="btn alt" href="/lang-nghe/chuong">{t('Đường đi làng Chuông', 'How to get there')}</Link></div><p className="small muted" style={{ marginTop: 14 }}>{t('Ban tổ chức có thể dời ngày. Nên gọi cho xưởng hoặc hỏi người trong làng trước khi đi xa.', 'Organisers sometimes move dates. Call a workshop or ask locally before a long trip.')}</p></aside></div></main>;
+ }
+diff --git a/src/app/site.css b/src/app/site.css
+index 663267b..814f80d 100644
+--- a/src/app/site.css
++++ b/src/app/site.css
+@@ -138,7 +138,7 @@
+ @media(min-width:900px){.vmap{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+ .plan{display:grid;gap:12px;background:var(--wash);border-radius:16px;padding:20px} .plan dl{display:grid;gap:12px;margin:0} .plan dt{font-weight:600;font-size:15px} .plan dd{margin:0;color:var(--ink2)}
+ @media(min-width:760px){.plan dl{grid-template-columns:1fr 1fr;gap:16px 28px}}
+-.feast{display:grid;gap:0;padding:0;margin:0;list-style:none} .feast li{display:grid;grid-template-columns:104px minmax(0,1fr);gap:4px 18px;padding:18px 0;border-top:1px solid var(--line)} .feast .dt{font:700 24px/1.1 var(--disp);color:var(--cham)} .feast .dt small{display:block;font:400 13.5px/1.4 var(--sans);color:var(--ink3);margin-top:4px}
++.feast{display:grid;gap:0;padding:0;margin:0;list-style:none} .feast li{display:grid;grid-template-columns:104px minmax(0,1fr);gap:4px 18px;padding:18px 0;border-top:1px solid var(--line)} .feast .ngay{font:700 24px/1.1 var(--disp);color:var(--cham)} .feast .ngay small{display:block;font:400 13.5px/1.4 var(--sans);color:var(--ink3);margin-top:4px}
+ .ownl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;background:var(--wash);border-radius:14px;padding:14px 16px;font-size:15.5px;color:var(--ink2)} .ownl svg{color:var(--cham);margin-top:2px} .ownl b{color:var(--ink)}
+ .hbs{display:grid;gap:16px 34px} .hbs img{width:100%;border-radius:12px;border:1px solid var(--line)} .hbl{list-style:disc;padding-left:20px;margin:0;max-width:46em} .hbl li{margin-bottom:8px}
+ @media(min-width:900px){.hbs{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
+-- 
+2.43.0
+

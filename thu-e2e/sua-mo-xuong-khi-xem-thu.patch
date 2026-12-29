@@ -1,0 +1,60 @@
+From cfc17cab4a912c34d45e5e419b3851fabe7ccf94 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 00:11:31 +0000
+Subject: [PATCH] Send preview visitors to sign-up before the workshop form
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/app/dang-ky/page.tsx   | 4 +++-
+ src/app/dang-nhap/page.tsx | 4 +++-
+ src/app/xuong/mo/page.tsx  | 3 +++
+ 3 files changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/src/app/dang-ky/page.tsx b/src/app/dang-ky/page.tsx
+index fcfc68b..8e19d92 100644
+--- a/src/app/dang-ky/page.tsx
++++ b/src/app/dang-ky/page.tsx
+@@ -11,6 +11,8 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
+   const { t } = await getF();
+   const tiep = safeNext(one((await searchParams).tiep));
+   const shop = tiep.startsWith('/xuong');
+-  if (await getUser()) redirect(tiep);
++  // Tài khoản xem thử chỉ đọc, chưa phải tài khoản của khách.
++  const u = await getUser();
++  if (u && !u.guest) redirect(tiep);
+   return <Auth title={t('Tạo tài khoản', 'Create account')} text={shop ? t('Bước 1 trên 2. Tạo tài khoản, sau đó khai hồ sơ xưởng.', 'Step 1 of 2. Create an account, then tell us about your workshop.') : t('Đứng tên món đồ của bạn, tặng hay bán lại đều sang tên được.', 'Put your pieces in your name. You can transfer them when you give or resell.')} foot={<p>{t('Đã có tài khoản?', 'Have an account?')} <Link className="link b" href={`/dang-nhap?tiep=${encodeURIComponent(tiep)}`}>{t('Đăng nhập', 'Sign in')}</Link></p>}><Form action={register} hidden={{ tiep }}><Field label={t('Họ tên', 'Full name')} name="name" autoComplete="name" /><Field label={t('Số điện thoại hoặc email', 'Phone number or email')} name="contact" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} hint={t('Số điện thoại Việt Nam. Ở nước ngoài thì dùng email.', 'Vietnamese phone numbers only. From abroad, please use your email.')} /><Password label={t('Mật khẩu', 'Password')} name="password" autoComplete="new-password" hint={t('Ít nhất 8 ký tự.', 'At least 8 characters.')} /><label className="row top small"><input type="checkbox" name="agree" style={{ width: 22, height: 22, flex: 'none', accentColor: 'var(--cham)' }} /><span>{t('Tôi đồng ý với', 'I agree to the')} <Link className="link" href="/dieu-khoan" target="_blank">{t('điều khoản và quyền riêng tư', 'terms and privacy policy')}</Link>.</span></label><Submit busy={t('Đang tạo…', 'Creating…')}>{t('Tạo tài khoản', 'Create account')}</Submit></Form></Auth>;
+ }
+diff --git a/src/app/dang-nhap/page.tsx b/src/app/dang-nhap/page.tsx
+index 5e15f60..b24eda0 100644
+--- a/src/app/dang-nhap/page.tsx
++++ b/src/app/dang-nhap/page.tsx
+@@ -11,6 +11,8 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
+   const { t } = await getF();
+   const tiep = safeNext(one((await searchParams).tiep));
+   const shop = tiep.startsWith('/xuong');
+-  if (await getUser()) redirect(tiep);
++  // Tài khoản xem thử chỉ đọc, chưa phải tài khoản của khách.
++  const u = await getUser();
++  if (u && !u.guest) redirect(tiep);
+   return <Auth title={shop ? t('Cổng xưởng', 'Workshop portal') : t('Đăng nhập', 'Sign in')} text={shop ? t('Dùng chung một tài khoản với ứng dụng CHẠM.', 'The same account works across CHẠM.') : undefined} foot={<><p>{t('Chưa có tài khoản?', 'No account yet?')} <Link className="link b" href={`/dang-ky?tiep=${encodeURIComponent(tiep)}`}>{t('Đăng ký', 'Sign up')}</Link></p><Link className="muted small" style={{ padding: 10 }} href="/">{t('Xem trước, đăng nhập sau', 'Look around first')}</Link></>}><Form action={login} hidden={{ tiep }}><Field label={t('Số điện thoại hoặc email', 'Phone number or email')} name="contact" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} /><Password label={t('Mật khẩu', 'Password')} name="password" autoComplete="current-password" /><Link className="link small" style={{ justifySelf: 'end', padding: '6px 0' }} href={`/quen-mat-khau${tiep === '/' ? '' : `?tiep=${encodeURIComponent(tiep)}`}`}>{t('Quên mật khẩu?', 'Forgot password?')}</Link><Submit busy={t('Đang vào…', 'Signing in…')}>{t('Đăng nhập', 'Sign in')}</Submit></Form></Auth>;
+ }
+diff --git a/src/app/xuong/mo/page.tsx b/src/app/xuong/mo/page.tsx
+index b3d0d1f..15834ed 100644
+--- a/src/app/xuong/mo/page.tsx
++++ b/src/app/xuong/mo/page.tsx
+@@ -1,3 +1,4 @@
++import { redirect } from 'next/navigation';
+ import { createWorkshop } from '@/actions/workshop';
+ import { Form } from '@/components/client';
+ import { LangMenu } from '@/components/site-nav';
+@@ -10,5 +11,7 @@ import '../../site.css';
+ export const generateMetadata = meta('Mở xưởng', 'Open a workshop');
+ export default async function Page() {
+   const u = await pageUser('/xuong/mo'), { t } = await getF();
++  // Đang xem thử thì không lưu được, nên đưa sang tạo tài khoản trước khi điền ba bước.
++  if (u.guest) redirect('/dang-ky?tiep=/xuong/mo');
+   return <main className="page bare"><Bar title={t('Mở xưởng', 'Open a workshop')} back="/xuong"><LangMenu /></Bar><Form action={createWorkshop}><WorkshopWizard phone={u.phone} villages={await db.query.villages.findMany({ orderBy: villages.name })} /></Form></main>;
+ }
+-- 
+2.43.0
+

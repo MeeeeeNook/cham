@@ -1,0 +1,47 @@
+From 9561501eeca91c345c7a17f27889b6673489ae4c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 00:09:03 +0000
+Subject: [PATCH] =?UTF-8?q?Correct=20Thanh=20H=C3=A0,=20T=C3=A2n=20Ch?=
+ =?UTF-8?q?=C3=A2u=20and=20B=C3=A1t=20Tr=C3=A0ng=20visit=20details?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/lib/visit.ts | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/src/lib/visit.ts b/src/lib/visit.ts
+index 9f1d669..fe1a3c6 100644
+--- a/src/lib/visit.ts
++++ b/src/lib/visit.ts
+@@ -16,7 +16,7 @@ export const VISIT: Record<string, Visit> = {
+   'dong-ky': { r: 'hanoi', at: [21.135, 105.955], how: ['Khoảng 20 km về phía bắc, gần Từ Sơn, chừng 40 phút.', 'About 20 km north, near Từ Sơn, around 40 minutes.'], time: ['Hai tiếng', 'Two hours'], best: ['Giờ hành chính, khi các xưởng chạm đang mở cửa.', 'Working hours, when the carving shops are open.'], near: ['dong-ho', 'dai-bai'] },
+   'dong-ho': { r: 'hanoi', at: [21.06, 106.08], how: ['Khoảng 35 km về phía đông, bên sông Đuống, chừng một tiếng.', 'About 35 km east, by the Đuống river, around an hour.'], time: ['Hai tới ba tiếng', 'Two to three hours'], best: ['Đến các gia đình còn in tranh, gọi trước để được tự in một tờ.', 'Visit one of the families still printing. Call ahead if you want to print a sheet yourself.'], near: ['dai-bai', 'phu-lang'] },
+   'dai-bai': { r: 'hanoi', at: [21.05, 106.13], how: ['Khoảng 40 km về phía đông, chừng một tiếng, gần Đông Hồ.', 'About 40 km east, around an hour, close to Đông Hồ.'], time: ['Hai tiếng', 'Two hours'], best: ['Buổi sáng, khi cả làng gõ búa. Trưa thợ nghỉ.', 'Mornings, when the hammers are going. The village rests at midday.'], near: ['dong-ho', 'phu-lang'] },
+-  'thanh-ha': { r: 'hoian', at: [15.879, 108.306], how: ['Khoảng 3 km từ phố cổ Hội An, đạp xe 15 phút.', 'About 3 km from Hội An old town, 15 minutes by bicycle.'], time: ['Hai tiếng', 'Two hours'], best: ['Sáng sớm hoặc sau 15 giờ cho đỡ nắng. Vào làng có bán vé, giữ vé để được thử chuốt gốm.', 'Early morning or after 3 pm, when it is cooler. There is an entry ticket. Keep it, it usually covers a try at the wheel.'], near: ['kim-bong', 'phuoc-kieu'] },
++  'thanh-ha': { r: 'hoian', at: [15.879, 108.306], how: ['Khoảng 3 km từ phố cổ Hội An, đạp xe 15 phút.', 'About 3 km from Hội An old town, 15 minutes by bicycle.'], time: ['Hai tiếng', 'Two hours'], best: ['Buổi sáng, hoặc trước 15 giờ. Thợ nghỉ dần từ khoảng 16 giờ. Vào làng có bán vé, buổi làm gốm tính tiền riêng nên hỏi giá trước.', 'In the morning, or before 3 pm. Potters start to wind down around 4 pm. There is an entry ticket. Pottery sessions are paid for separately, so ask the price first.'], near: ['kim-bong', 'phuoc-kieu'] },
+   'kim-bong': { r: 'hoian', at: [15.860, 108.328], how: ['Bên kia sông so với phố cổ. Đi đò, hoặc đạp xe qua cầu Cẩm Kim.', 'Across the river from the old town. Take a boat, or cycle over Cẩm Kim bridge.'], time: ['Nửa buổi', 'Two to three hours'], best: ['Giỗ tổ nghề mộc vào mùng 6 Tết, có trình diễn chạm trổ.', 'The carpenters honour their founder on the 6th day of Tết, with carving displays.'], near: ['thanh-ha'] },
+   'phuoc-kieu': { r: 'hoian', at: [15.895, 108.235], how: ['Ven quốc lộ 1, khoảng 10 km từ Hội An, 25 km từ Đà Nẵng.', 'Beside Highway 1, about 10 km from Hội An and 25 km from Đà Nẵng.'], time: ['Một tới hai tiếng', 'One to two hours'], best: ['Hỏi trước ngày rót đồng, thường cách một hai tuần mới có một lần.', 'Ask when they will pour bronze. It may happen only every week or two.'], near: ['thanh-ha', 'non-nuoc'] },
+   'non-nuoc': { r: 'hoian', at: [16.003, 108.264], how: ['Khoảng 9 km từ trung tâm Đà Nẵng, trên đường đi Hội An.', 'About 9 km from central Đà Nẵng, on the way to Hội An.'], time: ['Hai tiếng, tính cả lên núi', 'Two hours with the climb'], best: ['Lên Ngũ Hành Sơn trước cho mát, rồi xuống xem xưởng.', 'Climb the Marble Mountains first while it is cool, then see the workshops.'], near: ['phuoc-kieu'] },
+@@ -25,14 +25,14 @@ export const VISIT: Record<string, Visit> = {
+   'my-nghiep': { r: 'khac', at: [11.505, 108.945], how: ['Cách Bàu Trúc vài cây số, khoảng 10 km về phía nam Phan Rang.', 'A few kilometres from Bàu Trúc, about 10 km south of Phan Rang.'], time: ['Hai tiếng', 'Two hours'], best: ['Ngày thường. Dịp Katê nhiều nhà nghỉ dệt để làm lễ.', 'Ordinary weekdays. Many families stop weaving during Katê.'], near: ['bau-truc'] },
+   'lung-tam': { r: 'khac', at: [23.06, 105.03], how: ['Ở Quản Bạ, khoảng 50 km từ thành phố Hà Giang cũ, trên đường lên Đồng Văn.', 'In Quản Bạ, about 50 km from the former Hà Giang city, on the road to Đồng Văn.'], time: ['Hai tiếng, ghép vào chuyến Hà Giang', 'Two hours, as part of a Hà Giang trip'], best: ['Tháng 9 tới tháng 4 trời khô, dễ đi. Mùa mưa coi chừng sạt lở.', 'September to April is dry and easier to travel. Watch for landslides in the rainy season.'], near: [] },
+   'kim-son': { r: 'khac', at: [20.09, 106.08], how: ['Khoảng 30 km về phía đông nam thành phố Ninh Bình, gần nhà thờ đá Phát Diệm.', 'About 30 km south-east of Ninh Bình city, near Phát Diệm stone cathedral.'], time: ['Nửa ngày, xem cả nhà thờ', 'Half a day with the cathedral'], best: ['Ngày nắng to, lúc cắt và phơi cói.', 'A day of strong sun, when the sedge is cut and dried.'], near: [] },
+-  'tan-chau': { r: 'khac', at: [10.80, 105.24], how: ['Cách Châu Đốc khoảng 20 km, có thể đi phà qua sông.', 'About 20 km from Châu Đốc, reachable by ferry.'], time: ['Nửa ngày', 'Half a day'], best: ['Mùa trái mặc nưa, khoảng tháng 5 tới tháng 9, khi nhà nhuộm làm nhiều nhất.', 'The mặc nưa fruit season, roughly May to September, when the dyers are busiest.'], near: [] },
++  'tan-chau': { r: 'khac', at: [10.80, 105.24], how: ['Cách Châu Đốc khoảng 20 km, có thể đi phà qua sông.', 'About 20 km from Châu Đốc, reachable by ferry.'], time: ['Nửa ngày', 'Half a day'], best: ['Mùa nhuộm mặc nưa mỗi năm một khác. Gọi hỏi xưởng trước khi đi.', 'The mặc nưa dyeing season shifts from year to year. Ask the workshop before you travel.'], near: [] },
+ };
+ /** Ngày hội và phiên chợ theo lịch âm. Mỗi mục ghi ngày bắt đầu, ngày cuối nếu kéo dài. */
+ export type Feast = { d: number; to?: number; m: number; v: string; name: T2; say: T2 };
+ export const FEASTS: Feast[] = [
+   { d: 6, m: 1, v: 'kim-bong', name: ['Giỗ tổ nghề mộc Kim Bồng', 'Kim Bồng carpenters’ founder day'], say: ['Lễ ở đình Tiền Hiền, có trình diễn chạm trổ và hô bài chòi.', 'A ceremony at the communal house, with carving displays and bài chòi singing.'] },
+   { d: 10, m: 1, v: 'chuong', name: ['Phiên chợ đầu năm làng Chuông', 'First market of the year in Chuông'], say: ['Phiên mùng 10 tháng Giêng đông nhất trong năm.', 'The market on the 10th of the first month is the biggest of the year.'] },
+-  { d: 14, to: 16, m: 2, v: 'bat-trang', name: ['Hội làng Bát Tràng', 'Bát Tràng village festival'], say: ['Rước nước sông Hồng, rước bộ quanh làng và cỗ của người Bát Tràng.', 'Water is drawn from the Red River in procession, and the village cooks its famous feast.'] },
++  { d: 13, to: 16, m: 2, v: 'bat-trang', name: ['Hội làng Bát Tràng', 'Bát Tràng village festival'], say: ['Rước nước sông Hồng, rước bộ quanh làng và cỗ của người Bát Tràng.', 'Water is drawn from the Red River in procession, and the village cooks its famous feast.'] },
+   { d: 9, to: 11, m: 3, v: 'chuong', name: ['Hội làng Chuông', 'Chuông village festival'], say: ['Chính hội ngày mùng 10, có thi thổi cơm và cờ người.', 'The main day is the 10th, with a rice-cooking contest and human chess.'] },
+   { d: 12, m: 6, v: 'quat-dong', name: ['Giỗ tổ nghề thêu', 'Embroidery founder’s day'], say: ['Thợ thêu nhiều nơi về Quất Động dâng hương ông Lê Công Hành.', 'Embroiderers from many places come to Quất Động to honour Lê Công Hành.'] },
+   { d: 9, to: 10, m: 7, v: 'thanh-ha', name: ['Giỗ tổ nghề gốm Thanh Hà', 'Thanh Hà potters’ founder day'], say: ['Rước kiệu tổ nghề, thi chuốt gốm và nấu cơm niêu ở miếu Nam Diêu.', 'A procession, a wheel-throwing contest and claypot rice at the Nam Diêu shrine.'] },
+-- 
+2.43.0
+

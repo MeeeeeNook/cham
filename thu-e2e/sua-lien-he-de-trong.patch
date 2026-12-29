@@ -1,0 +1,44 @@
+From c4d15b58c8fbc6ecf29fbe4e8eeccc39b4999ebe Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 02:18:21 +0000
+Subject: [PATCH] Respect a cleared contact box
+
+A signed-in customer who emptied the optional contact box still had the
+phone or email of their account shown to the workshop. Preview accounts
+keep the old fallback, because the inbox finds their messages by it.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/actions/buyer.ts     | 2 +-
+ src/actions/community.ts | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/actions/buyer.ts b/src/actions/buyer.ts
+index 45c00e2..7f36fdf 100644
+--- a/src/actions/buyer.ts
++++ b/src/actions/buyer.ts
+@@ -106,7 +106,7 @@ export const report = act(async (fd) => {
+   const [p] = c ? await db.select({ id: passports.id, workshopId: passports.workshopId }).from(passports).where(eq(passports.code, c)) : [];
+   const imageId = u ? uid(fd, 'image') : null;
+   if (u && imageId) await db.update(images).set({ secret: true }).where(and(eq(images.id, imageId), eq(images.ownerId, u.id)));
+-  await db.insert(reports).values({ code: c, passportId: p?.id, workshopId: p?.workshopId, reporterId: u?.id, contact: contact || (u?.phone ?? u?.email ?? ''), reason, detail, imageId });
++  await db.insert(reports).values({ code: c, passportId: p?.id, workshopId: p?.workshopId, reporterId: u?.id, contact: contact || (fd.has('contact') && !u?.guest ? '' : u?.phone ?? u?.email ?? ''), reason, detail, imageId });
+   await notify([...(await admins()), ...(p ? await staffOf(p.workshopId) : [])], { title: `Báo cáo mới: ${REPORT_REASON[reason as keyof typeof REPORT_REASON]}`, body: c ? `Hộ chiếu ${showCode(c)}` : 'Không kèm mã hộ chiếu', href: p ? `/xuong/canh-bao/${c}` : '/quan-tri/bao-cao' });
+   return { ok: u ? L('Đã nhận báo cáo. Kết quả sẽ hiện ở mục Tin nhắn và yêu cầu.', 'Report received. The outcome will appear under Messages and requests.') : L('Đã nhận báo cáo. CHẠM và xưởng sẽ kiểm tra. Cảm ơn bạn.', 'Report received. CHẠM and the workshop will look into it. Thank you.') };
+ });
+diff --git a/src/actions/community.ts b/src/actions/community.ts
+index bc5e537..d231da9 100644
+--- a/src/actions/community.ts
++++ b/src/actions/community.ts
+@@ -163,7 +163,7 @@ export const ask = act(async (fd) => {
+   const productId = uid(fd, 'product'), visitOn = kind === 'visit' ? str(fd, 'visitOn', 'ngày đến', { required: true }) : null;
+   if (visitOn && (!/^\d{4}-\d{2}-\d{2}$/.test(visitOn) || visitOn < today())) throw new Oops(L('Ngày đến chưa đúng. Chọn từ hôm nay trở đi.', 'Please choose a date from today onwards.'));
+   const contact = str(fd, 'contact', 'số điện thoại hoặc email', { max: 120, required: kind !== 'question' || !u });
+-  await db.insert(inquiries).values({ workshopId, productId, userId: u?.id, kind, name: str(fd, 'name', 'họ tên', { required: true, max: 80 }), contact: contact || u?.phone || u?.email || '', message: str(fd, 'message', 'nội dung', { required: true, min: 5, max: 1500 }), visitOn, people: kind === 'visit' ? int(fd, 'people', 'số người', { min: 1, max: 200 }) : null });
++  await db.insert(inquiries).values({ workshopId, productId, userId: u?.id, kind, name: str(fd, 'name', 'họ tên', { required: true, max: 80 }), contact: contact || (fd.has('contact') && !u?.guest ? '' : u?.phone || u?.email || ''), message: str(fd, 'message', 'nội dung', { required: true, min: 5, max: 1500 }), visitOn, people: kind === 'visit' ? int(fd, 'people', 'số người', { min: 1, max: 200 }) : null });
+   await notify([...(await staffOf(workshopId)), ...(w.demo ? await admins() : [])], { title: { question: L('Có câu hỏi mới', 'New question'), visit: L('Có người xin đến thăm xưởng', 'New visit request'), wholesale: L('Có người hỏi mua số lượng lớn', 'New wholesale request') }[kind], body: String(fd.get('message')).slice(0, 120), href: `/xuong/${w.slug}/khach-hoi` });
+   return { ok: kind === 'visit' ? L('Đã gửi. Xưởng sẽ liên hệ để chốt giờ.', 'Sent. The workshop will contact you to confirm a time.') : u ? L('Đã gửi cho xưởng. Trả lời sẽ hiện ở mục Tin nhắn và yêu cầu.', 'Sent. The answer will appear under Messages and requests.') : L('Đã gửi cho xưởng. Xưởng sẽ liên hệ theo số hoặc email bạn để lại.', 'Sent. The workshop will reply to the phone number or email you left.') };
+ });
+-- 
+2.43.0
+

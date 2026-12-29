@@ -1,0 +1,65 @@
+From ace745fe9fdbbb9b521cd8ada802c40223001d1c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 00:11:31 +0000
+Subject: [PATCH] Count dashboard totals over the same Vietnam calendar days as
+ the chart
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ package.json               |  2 +-
+ src/lib/stats.ts           |  4 +++-
+ tests/stats-window.test.ts | 17 +++++++++++++++++
+ 3 files changed, 21 insertions(+), 2 deletions(-)
+ create mode 100644 tests/stats-window.test.ts
+
+diff --git a/package.json b/package.json
+index 65cb06e..a79465c 100644
+--- a/package.json
++++ b/package.json
+@@ -12,7 +12,7 @@
+     "typecheck": "tsc --noEmit",
+     "db:generate": "drizzle-kit generate",
+     "db:migrate": "node scripts/migrate.mjs",
+-    "test": "node --import tsx --test tests/*.test.ts",
++    "test": "node --require ./scripts/no-server-only.cjs --import tsx --test tests/*.test.ts",
+     "db:seed": "node --require ./scripts/no-server-only.cjs --import tsx scripts/seed.ts"
+   },
+   "dependencies": {
+diff --git a/src/lib/stats.ts b/src/lib/stats.ts
+index e602d2b..6c3f94e 100644
+--- a/src/lib/stats.ts
++++ b/src/lib/stats.ts
+@@ -8,4 +8,6 @@ export async function scansByDay(days: number, where?: SQL) {
+   const m = new Map(rows.map((r) => [r.d, r.n]));
+   return Array.from({ length: days }, (_, i) => { const k = new Date(from.getTime() + i * 864e5).toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }); return { d: `${k.slice(8)}/${k.slice(5, 7)}`, n: m.get(k) ?? 0 }; });
+ }
+-export const daysAgo = (n: number) => new Date(Date.now() - n * 864e5);
++const DAY = 864e5, VN = 7 * 36e5;
++/** 0 giờ, giờ Việt Nam, của ngày đầu trong `n` ngày gần nhất, tính cả hôm nay. Cùng cách chia ngày với scansByDay, để ô tổng và biểu đồ khớp nhau. */
++export const daysAgo = (n: number, now = Date.now()) => new Date(Math.floor((now + VN) / DAY) * DAY - VN - (n - 1) * DAY);
+diff --git a/tests/stats-window.test.ts b/tests/stats-window.test.ts
+new file mode 100644
+index 0000000..3c640a7
+--- /dev/null
++++ b/tests/stats-window.test.ts
+@@ -0,0 +1,17 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { daysAgo } from '../src/lib/stats';
++
++const at = (s: string) => new Date(s).getTime();
++test('daysAgo starts at Vietnam midnight and counts today as one of the days', () => {
++  // 06:30 sáng 24/12 ở Việt Nam vẫn là 23/12 theo UTC.
++  const now = at('2026-12-23T23:30:00Z');
++  assert.equal(daysAgo(1, now).toISOString(), '2026-12-23T17:00:00.000Z');
++  assert.equal(daysAgo(30, now).toISOString(), '2026-11-24T17:00:00.000Z');
++  assert.equal(daysAgo(30, at('2026-12-24T16:59:59Z')).toISOString(), '2026-11-24T17:00:00.000Z');
++  assert.equal(daysAgo(30, at('2026-12-24T17:00:00Z')).toISOString(), '2026-11-25T17:00:00.000Z');
++});
++test('previous period ends exactly where the current one starts', () => {
++  const now = at('2026-12-24T03:00:00Z');
++  assert.equal((daysAgo(30, now).getTime() - daysAgo(60, now).getTime()) / 864e5, 30);
++});
+-- 
+2.43.0
+

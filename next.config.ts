@@ -14,6 +14,7 @@ const config: NextConfig = {
         source: '/(.*)',
         headers: [
           { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' }, // chưa ra mắt. Ra mắt thì bỏ dòng này và dòng robots trong src/app/layout.tsx
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           { key: 'Permissions-Policy', value: 'camera=(self), geolocation=(), microphone=(self)' },

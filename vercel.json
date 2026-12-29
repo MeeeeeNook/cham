@@ -1,5 +1,9 @@
 {
   "framework": "nextjs",
   "regions": ["sin1"],
+<<<<<<< HEAD
   "git": { "deploymentEnabled": false }
+=======
+  "crons": [{ "path": "/api/nhip", "schedule": "0 1 * * *" }]
+>>>>>>> lam-that
 }

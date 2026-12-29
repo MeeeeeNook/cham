@@ -42,10 +42,22 @@ jobs:
       - name: e2e
         env: { BASE: 'http://localhost:3000', SHOTS: anh }
         run: node tests/e2e.mjs
+      - name: Chụp dữ liệu mẫu
+        if: always()
+        run: |
+          export PGPASSWORD=cham; Q="psql -h localhost -U cham"; $Q cham -c 'create database song'
+          export DATABASE_URL=postgres://cham:cham@localhost:5432/song SEED_DEMO=1
+          node scripts/migrate.mjs; npm run -s db:seed; npm run -s db:seed
+          export TOK=thu-phien-quan-tri-0123456789abcdef; ID=$(printf %s "$TOK" | sha256sum | cut -d' ' -f1)
+          $Q song -c "set search_path=cham; insert into users(name,email,password_hash,role) values ('Quản trị thử','qt@example.invalid','x','admin'); insert into sessions(id,user_id,expires_at) select '$ID',id,now()+interval '1 day' from users where email='qt@example.invalid'; insert into workshop_members(workshop_id,user_id,role) select w.id,u.id,'staff' from workshops w, users u where u.email='qt@example.invalid'"
+          export SHOPS=$($Q song -Atc "select string_agg(slug,',') from (select slug from cham.workshops where slug='xuong-diep-sang' union all (select slug from cham.workshops where demo order by created_at limit 1)) x")
+          export MA=$($Q song -Atc "select p.code from cham.passports p join cham.passport_events e on e.passport_id=p.id join cham.workshops w on w.id=p.workshop_id where e.type='transferred' and w.nap is not null limit 1")
+          PORT=3001 npm start > server2.log 2>&1 &
+          sleep 8; node tests/chup.mjs; tail -30 server2.log
       - if: always()
         run: tail -80 server.log || true
       - if: always()
-        run: tar czf anh.tgz anh || true
+        run: tar czf anh.tgz anh anh2 || true
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'anh', path: anh.tgz, if-no-files-found: ignore, retention-days: 7 }

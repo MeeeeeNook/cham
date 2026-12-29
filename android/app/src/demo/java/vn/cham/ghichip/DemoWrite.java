@@ -5,13 +5,13 @@ import vn.cham.ghichip.core.Crypto;
 import vn.cham.ghichip.core.DemoChip;
 
 /** Bản chạy thử trên máy ảo: chip là phần mềm, còn lại y như thật. Không nằm trong bản phát hành. */
-public class DemoActivity extends MainActivity {
+public class DemoWrite extends WriteActivity {
     private static DemoChip chip;
     private static String uid;
 
     @Override
-    String site() {
-        return "http://10.0.2.2:3200";
+    String home() {
+        return "http://localhost:3200";
     }
 
     @Override

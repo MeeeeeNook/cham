@@ -20,7 +20,7 @@ final class Dial extends View {
     private final Look k;
     private int mode = OFF, step;
     private float t;
-    private String name = "", uid = "", day = "";
+    private String name = "", uid = "", big = "", day = "";
     private ValueAnimator run;
 
     Dial(Context c, Look k) {
@@ -50,9 +50,10 @@ final class Dial extends View {
         set(FAIL, mode == WORK ? step : 0, null);
     }
 
-    void done(String name, String uid, String day) {
+    void done(String name, String uid, String big, String day) {
         this.name = name.toUpperCase(new java.util.Locale("vi"));
         this.uid = uid;
+        this.big = big;
         this.day = day;
         ValueAnimator a = ValueAnimator.ofFloat(0, 1).setDuration(380);
         a.setInterpolator(new OvershootInterpolator(1.4f));
@@ -169,8 +170,8 @@ final class Dial extends View {
         arc(c, name, s * .068f, mid, 180, 180, .36f);
         arc(c, uid, s * .056f, mid, 180, -180, .36f);
         p.setTypeface(k.title);
-        p.setTextSize(s * .15f);
-        c.drawText("ĐÃ GHI", 0, s * .035f, p);
+        p.setTextSize(s * (big.length() > 6 ? .13f : .16f));
+        c.drawText(big, 0, s * .035f, p);
         p.setTypeface(k.bold);
         p.setTextSize(s * .052f);
         c.drawText(day, 0, s * .125f, p);

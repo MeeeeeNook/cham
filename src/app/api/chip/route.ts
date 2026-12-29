@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     const w = await writerOf(req);
     if (!w) return send(401, { error: 'Máy này chưa ghép hoặc đã hết hạn. Lấy mã mới trên trang Chip NFC.' });
     if (!(await hit(`chip:${w.id}`, 1200, 3600))) return send(429, { error: 'Ghi nhanh quá, đợi vài phút.' });
-    if (b.op === 'info') return send(200, { ...(await info()), expiresAt: w.expiresAt.toISOString() });
+    if (b.op === 'info') return send(200, { ...(await info(w)), expiresAt: w.expiresAt.toISOString() });
     if (b.op === 'open') return send(200, await openChip(w, b));
     if (b.op === 'check') return send(200, await checkChip(b));
     if (b.op === 'done') return send(200, await doneChip(w, b));

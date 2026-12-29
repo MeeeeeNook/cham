@@ -1,6 +1,6 @@
 // Nạp danh sách làng nghề, và dữ liệu minh họa đúng một lần khi SEED_DEMO=1.
-import { eq } from 'drizzle-orm';
-import { audits, db, dbUrl, products, settings, workshops } from '@/db';
+import { and, eq, isNull } from 'drizzle-orm';
+import { audits, db, dbUrl, passports, products, settings, stockMoves, workshops } from '@/db';
 import { seedDemo, seedVillages, wipeDemo } from '@/lib/demo';
 import { polishShops } from '@/lib/real';
 
@@ -24,6 +24,16 @@ async function dropDesign() {
     console.log(`[tên] ${r.name} -> ${name} | ${r.en} -> ${en}`);
   }
 }
+/** Sổ kho cho năm xưởng có sẵn: chia chỗ để và vài lượt xuất, để trang Kho không trống trơn. */
+async function stockDemo() {
+  const spots = ['Kệ 1', 'Kệ 2', 'Cửa hàng Hàng Gai'], day = 864e5;
+  const rows = await db.select({ id: passports.id, w: passports.workshopId, serial: passports.serial, own: passports.ownerId }).from(passports).innerJoin(workshops, eq(workshops.id, passports.workshopId)).where(and(eq(workshops.demo, true), eq(passports.place, ''), isNull(passports.outAt)));
+  for (const r of rows) {
+    const place = spots[r.serial % 3], out = !r.own && r.serial % 4 === 1, at = new Date(Date.now() - ((r.serial * 37) % 26 + 1) * day);
+    await db.update(passports).set({ place, ...(out ? { outAt: at, outWhy: r.serial % 9 === 0 ? 'gift' : 'sold' } : {}) }).where(eq(passports.id, r.id));
+    if (out) await db.insert(stockMoves).values({ workshopId: r.w, passportId: r.id, kind: 'out', why: r.serial % 9 === 0 ? 'gift' : 'sold', place, createdAt: at });
+  }
+}
 async function main() {
   if (!dbUrl()) return;
   // Danh sách làng nghề là dữ liệu thật, luôn có.
@@ -36,5 +46,6 @@ async function main() {
   const [old] = await db.select().from(settings).where(eq(settings.key, 'demo_seeded'));
   if (!has && old) return;
   await once('demo_4', async () => { if (has) await wipeDemo(); await seedDemo(); await db.insert(settings).values({ key: 'demo_seeded', value: 'v4' }).onConflictDoNothing(); }, '[minh họa] Đã nạp năm xưởng, 22 món và bài viết.');
+  await once('kho_mau_1', stockDemo, '[kho] Đã chia chỗ để cho năm xưởng có sẵn.');
 }
 main().then(() => process.exit(0), (e) => { console.error('[nạp dữ liệu]', e); process.exit(0); });

@@ -237,10 +237,12 @@ export function Share({ title, path, className = 'ic', children }: { title: stri
   }}>{done ? <span className="small b">{t('Đã chép', 'Copied')}</span> : children ?? <Icon n="share" />}</button>;
 }
 export function Tabs({ items, label }: { items: { href: string; icon: string; text: string; main?: boolean; badge?: number; exact?: boolean }[]; label: string }) {
-  const path = usePathname();
+  const path = usePathname(), hit = (h: string) => path === h || path.startsWith(h + '/');
+  // Hai mục lồng nhau (Kho và Quét) thì chỉ sáng mục khớp dài nhất.
+  const best = items.filter((t) => (t.exact ? path === t.href : hit(t.href))).sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
     <nav className="tabs" aria-label={label}>
-      {items.map((t) => { const on = t.exact ? path === t.href : path === t.href || path.startsWith(t.href + '/'); return (
+      {items.map((t) => { const on = t.href === best; return (
         <Link key={t.href} href={t.href} className={t.main ? 'main' : undefined} aria-current={on ? 'page' : undefined}><i style={{ fontStyle: 'normal' }}><Icon n={t.icon} s={t.main ? 27 : 23} /></i>{t.text}{!!t.badge && <span className="dot">{t.badge > 99 ? '99+' : t.badge}</span>}</Link>); })}
     </nav>
   );

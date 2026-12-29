@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { and, count, eq, gt, isNotNull, or } from 'drizzle-orm';
 import Link from 'next/link';
@@ -6,6 +7,7 @@ import { Portal } from '@/components/portal';
 import { LangProvider } from '@/components/lang';
 import { comments, db, posts, products, reports, subscriptions, workshops } from '@/db';
 import { pageAdmin } from '@/lib/auth';
+export const metadata: Metadata = { manifest: '/icon-quan-tri.webmanifest', appleWebApp: { capable: true, title: 'CHẠM Quản trị', statusBarStyle: 'default' } };
 export default async function Layout({ children }: { children: ReactNode }) {
   const u = await pageAdmin();
   const [[c], [p], [w], [s], [r], [cm]] = await Promise.all([db.select({ n: count() }).from(posts).where(eq(posts.status, 'pending')), db.select({ n: count() }).from(products).where(eq(products.status, 'pending')), db.select({ n: count() }).from(workshops).where(or(eq(workshops.status, 'pending'), isNotNull(workshops.pending))), db.select({ n: count() }).from(subscriptions).where(eq(subscriptions.status, 'pending')), db.select({ n: count() }).from(reports).where(eq(reports.status, 'open')), db.select({ n: count() }).from(comments).where(and(gt(comments.flags, 0), eq(comments.hidden, false)))]);

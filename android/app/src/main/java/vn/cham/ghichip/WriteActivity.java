@@ -1,6 +1,7 @@
 package vn.cham.ghichip;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -9,6 +10,7 @@ import android.nfc.Tag;
 import android.nfc.tech.IsoDep;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
@@ -42,11 +44,35 @@ import vn.cham.ghichip.core.ChipException;
 import vn.cham.ghichip.core.ChipWriter;
 import vn.cham.ghichip.core.Ntag424;
 
-/** Ba màn: ghép máy, chọn xưởng, áp chip. */
-public class MainActivity extends Activity implements NfcAdapter.ReaderCallback {
-    private static final String SITE = "https://cham-beta-steel.vercel.app";
+/**
+ * Ghi chip NTAG 424 DNA. Mở từ trang đã đăng nhập thì nhận sẵn mã, mở riêng thì gõ mã ghép.
+ * Người của xưởng: mỗi chip gắn vào món kế tiếp. Quản trị: chip trắng cấp cho xưởng đã chọn.
+ */
+public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback {
+    static final String SITE = "https://cham-beta-steel.vercel.app";
     private static final String[] STEPS = {"Đang đọc số chip", "Đang lấy khóa", "Đang ghi đường dẫn", "Đang nạp khóa riêng", "Đang kiểm tra chữ ký", "Đang khóa chip"};
     private static final int PAIR = 0, PICK = 1, WRITE = 2, WAIT = 3;
+
+    private static final class Piece {
+        final String code;
+        final int serial;
+
+        Piece(String code, int serial) {
+            this.code = code;
+            this.serial = serial;
+        }
+    }
+
+    /** Một dòng để chọn: xưởng (không có danh sách món) hoặc sản phẩm. */
+    private static final class Group {
+        final String id, name;
+        final List<Piece> todo = new ArrayList<>();
+
+        Group(String id, String name) {
+            this.id = id;
+            this.name = name;
+        }
+    }
 
     private SharedPreferences store;
     private NfcAdapter nfc;
@@ -54,11 +80,17 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
     private Backdrop back;
     private LinearLayout page;
     private int screen = WAIT;
+    /** Mở từ trong app, đã đăng nhập: khóa phiên chỉ giữ trong bộ nhớ. */
+    private boolean inApp;
+    private String token, site;
+    private boolean shop;
     private final Set<String> done = new HashSet<>();
-    private final List<String> ids = new ArrayList<>(), names = new ArrayList<>();
+    private final List<Group> groups = new ArrayList<>();
     private final AtomicBoolean busy = new AtomicBoolean();
-    private volatile String workshop = "";
+    private volatile Group now;
     private volatile boolean front;
+    private String lastUid = "";
+    private long lastAt;
 
     private Dial dial;
     private TextView title, body, top, name, change, count, quit, help;
@@ -79,16 +111,26 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         if (Build.VERSION.SDK_INT >= 26) s.setDefaultFocusHighlightEnabled(false);
         page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(k.dp(24), k.dp(20), k.dp(24), k.dp(16));
-        // Nền tràn ra sau thanh trạng thái, còn nội dung chừa đúng phần bị che, kể cả bàn phím.
-        root.setOnApplyWindowInsetsListener((v, i) -> {
-            page.setPadding(k.dp(24) + i.getSystemWindowInsetLeft(), k.dp(20) + i.getSystemWindowInsetTop(), k.dp(24) + i.getSystemWindowInsetRight(), k.dp(16) + i.getSystemWindowInsetBottom());
-            return i;
-        });
         s.addView(page, new ViewGroup.LayoutParams(-1, -1));
         root.addView(s, new FrameLayout.LayoutParams(-1, -1));
+        Look.insets(root, (l, t, r, d) -> page.setPadding(k.dp(24) + l, k.dp(20) + t, k.dp(24) + r, k.dp(16) + d));
         setContentView(root);
-        if (token() == null) pairScreen(null);
+        String code = getIntent().getStringExtra("code");
+        inApp = code != null;
+        site = inApp ? getIntent().getStringExtra("site") : store.getString("site", home());
+        token = inApp ? null : store.getString("token", null);
+        if (inApp) {
+            blank(WAIT);
+            logo(28);
+            TextView t = k.text("Đang mở phần ghi chip…", 17, Look.MIST, k.body);
+            page.addView(t, k.at(22, 0));
+            pair(site, code, this::load, m -> {
+                t.setText(m);
+                TextView out = k.button("Quay lại", Color.WHITE, Look.NAVY, 0);
+                out.setOnClickListener(v -> finish());
+                page.addView(out, k.at(20, 56));
+            });
+        } else if (token == null) pairScreen(null);
         else load();
     }
 
@@ -108,12 +150,28 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
     }
 
     @Override
+    protected void onDestroy() {
+        // Phiên mở từ trong app chỉ dùng cho lần này.
+        if (inApp && token != null && isFinishing()) bye(api());
+        super.onDestroy();
+    }
+
+    @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
         if (busy.get()) return;
-        if (screen == WRITE) pickScreen();
-        else if (screen == PICK && !workshop.isEmpty()) writeScreen();
+        if (screen == WRITE && groups.size() > 1 && !fixed()) pickScreen();
         else super.onBackPressed();
+    }
+
+    /** Trang web đã chỉ rõ sản phẩm hoặc món, nên không cho đổi trong này. */
+    private boolean fixed() {
+        return extra("product") != null || extra("passport") != null;
+    }
+
+    private String extra(String n) {
+        String v = getIntent().getStringExtra(n);
+        return v == null || v.isEmpty() ? null : v;
     }
 
     /** Giành quyền đọc thẻ khi app đang mở, để máy không tự bật trình duyệt lúc áp chip. */
@@ -124,15 +182,11 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         nfc.enableReaderMode(this, this, NfcAdapter.FLAG_READER_NFC_A | NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK, o);
     }
 
-    private String token() {
-        return store.getString("token", null);
-    }
-
     private Api api() {
-        return new Api(store.getString("site", site()), token());
+        return new Api(site, token);
     }
 
-    String site() {
+    String home() {
         return SITE;
     }
 
@@ -151,21 +205,8 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         screen = to;
         page.removeAllViews();
         ((ScrollView) page.getParent()).scrollTo(0, 0);
-        boolean paper = to == PICK;
-        back.paper(paper, -1, 0, false);
-        bars(paper);
-    }
-
-    @SuppressWarnings("deprecation")
-    private void bars(boolean paper) {
-        int f = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | (paper ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : 0);
-        getWindow().setStatusBarColor(Color.TRANSPARENT);
-        if (Build.VERSION.SDK_INT >= 27) {
-            getWindow().setNavigationBarColor(Color.TRANSPARENT);
-            f |= View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | (paper ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
-        }
-        if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
-        getWindow().getDecorView().setSystemUiVisibility(f);
+        back.paper(to == PICK, -1, 0, false);
+        Look.bars(this, to == PICK);
     }
 
     private void logo(int top) {
@@ -176,48 +217,64 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         page.addView(i, p);
     }
 
+    private void hideKeys() {
+        ((InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(page.getWindowToken(), 0);
+    }
+
     // ---------- Ghép máy ----------
+
+    private interface Say {
+        void with(String m);
+    }
+
+    private void pair(String base, String code, Runnable ok, Say bad) {
+        new Thread(() -> {
+            try {
+                JSONObject r = new Api(base, null).call("pair", "code", code, "device", (Build.MANUFACTURER + " " + Build.MODEL).trim());
+                ui(() -> {
+                    token = r.optString("token");
+                    site = base;
+                    if (!inApp) store.edit().putString("site", base).putString("token", token).apply();
+                    ok.run();
+                });
+            } catch (ChipException e) {
+                ui(() -> bad.with(e.getMessage()));
+            }
+        }).start();
+    }
 
     private void pairScreen(String why) {
         blank(PAIR);
         logo(28);
-        page.addView(k.text("Ghi chip CHẠM", 42, Color.WHITE, k.title), k.at(24, 0));
-        page.addView(k.text(why != null ? why : "Trên trang quản trị, vào Chip NFC, bấm Lấy mã ghép máy rồi nhập mã vào đây.", 17, Look.MIST, k.body), k.at(8, 0));
+        page.addView(k.text("Ghi chip bằng mã", 40, Color.WHITE, k.title), k.at(24, 0));
+        page.addView(k.text(why != null ? why : "Trên web CHẠM, mở Ghi chip NFC, bấm Lấy mã rồi nhập vào đây.", 17, Look.MIST, k.body), k.at(8, 0));
         CodeField code = new CodeField(this, k);
         page.addView(code, k.at(26, 58));
         TextView err = k.text("", 16, 0xFFFFB9B0, k.bold);
         err.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         err.setVisibility(View.GONE);
         page.addView(err, k.at(12, 0));
-        EditText site = field(store.getString("site", site()), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        site.setContentDescription("Địa chỉ web CHẠM");
-        site.setVisibility(View.GONE);
-        TextView go = k.button("Ghép máy", Color.WHITE, Look.NAVY, 0);
+        EditText web = field(store.getString("site", home()), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        web.setContentDescription("Địa chỉ web CHẠM");
+        web.setVisibility(View.GONE);
+        TextView go = k.button("Bắt đầu", Color.WHITE, Look.NAVY, 0);
         Runnable send = () -> {
-            String c = code.getText().toString(), base = site.getText().toString().trim().replaceAll("/+$", "");
+            String c = code.getText().toString(), base = web.getText().toString().trim().replaceAll("/+$", "");
             String bad = c.length() != 8 ? "Nhập đủ 8 ký tự." : !allowed(base) ? "Địa chỉ web phải bắt đầu bằng https://" : null;
             err.setVisibility(bad == null ? View.GONE : View.VISIBLE);
             err.setText(bad);
             if (bad != null || !go.isEnabled()) return;
             go.setEnabled(false);
-            go.setText("Đang ghép…");
-            new Thread(() -> {
-                try {
-                    JSONObject r = new Api(base, null).call("pair", "code", c, "device", (Build.MANUFACTURER + " " + Build.MODEL).trim());
-                    store.edit().putString("site", base).putString("token", r.optString("token")).apply();
-                    ui(() -> {
-                        ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(page.getWindowToken(), 0);
-                        load();
-                    });
-                } catch (ChipException e) {
-                    ui(() -> {
-                        err.setText(e.getMessage());
-                        err.setVisibility(View.VISIBLE);
-                        go.setEnabled(true);
-                        go.setText("Ghép máy");
-                    });
-                }
-            }).start();
+            go.setText("Đang mở…");
+            pair(base, c, () -> {
+                hideKeys();
+                load();
+            }, m -> {
+                err.setText(m);
+                err.setVisibility(View.VISIBLE);
+                go.setEnabled(true);
+                go.setText("Bắt đầu");
+            });
         };
         go.setOnClickListener(v -> send.run());
         code.setOnEditorActionListener((v, a, e) -> {
@@ -228,10 +285,10 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         TextView other = k.link("Dùng địa chỉ web khác", Color.WHITE, null);
         other.setOnClickListener(v -> {
             other.setVisibility(View.GONE);
-            site.setVisibility(View.VISIBLE);
+            web.setVisibility(View.VISIBLE);
         });
         page.addView(other, k.at(8, 0));
-        page.addView(site, k.at(14, 54));
+        page.addView(web, k.at(14, 54));
     }
 
     private EditText field(String value, int type) {
@@ -248,28 +305,18 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         return e;
     }
 
-    // ---------- Chọn xưởng ----------
+    // ---------- Chọn xưởng, chọn sản phẩm ----------
 
     private void load() {
         blank(WAIT);
         logo(28);
-        TextView t = k.text("Đang tải danh sách xưởng…", 17, Look.MIST, k.body);
+        TextView t = k.text("Đang tải danh sách…", 17, Look.MIST, k.body);
         page.addView(t, k.at(22, 0));
         Api api = api();
         new Thread(() -> {
             try {
-                JSONArray w = api.call("info").optJSONArray("workshops");
-                ui(() -> {
-                    ids.clear();
-                    names.clear();
-                    for (int i = 0; w != null && i < w.length(); i++) {
-                        ids.add(w.optJSONObject(i).optString("id"));
-                        names.add(w.optJSONObject(i).optString("name"));
-                    }
-                    workshop = store.getString("workshop", "");
-                    if (ids.contains(workshop)) writeScreen();
-                    else pickScreen();
-                });
+                JSONObject r = api.call("info");
+                ui(() -> read(r));
             } catch (Api.Expired e) {
                 ui(() -> forget(e.getMessage()));
             } catch (ChipException e) {
@@ -283,15 +330,55 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         }).start();
     }
 
+    private void read(JSONObject r) {
+        groups.clear();
+        shop = r.has("products");
+        JSONArray a = r.optJSONArray(shop ? "products" : "workshops");
+        String product = extra("product"), one = extra("passport");
+        for (int i = 0; a != null && i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            Group g = new Group(o.optString("id"), o.optString("name"));
+            JSONArray items = o.optJSONArray("items");
+            for (int j = 0; items != null && j < items.length(); j++) {
+                Piece p = new Piece(items.optJSONObject(j).optString("code"), items.optJSONObject(j).optInt("serial"));
+                if (one == null || one.equals(p.code)) g.todo.add(p);
+            }
+            if (shop && (g.todo.isEmpty() || product != null && !product.equals(g.id))) continue;
+            groups.add(g);
+        }
+        now = null;
+        if (shop && fixed()) {
+            if (groups.isEmpty()) endScreen("Món này có chip rồi", "Không còn món nào cần ghi ở đây.");
+            else {
+                now = groups.get(0);
+                writeScreen();
+            }
+            return;
+        }
+        String last = store.getString("workshop", "");
+        for (Group g : groups) if (!shop && g.id.equals(last)) now = g;
+        if (now != null) writeScreen();
+        else pickScreen();
+    }
+
+    private void endScreen(String t, String b) {
+        blank(WAIT);
+        logo(28);
+        page.addView(k.text(t, 36, Color.WHITE, k.title), k.at(24, 0));
+        page.addView(k.text(b, 17, Look.MIST, k.body), k.at(8, 0));
+        TextView out = k.button(inApp ? "Quay lại" : "Đóng", Color.WHITE, Look.NAVY, 0);
+        out.setOnClickListener(v -> finish());
+        page.addView(out, k.at(22, 56));
+    }
+
     private void pickScreen() {
         blank(PICK);
-        if (!ids.contains(workshop)) workshop = "";
-        page.addView(k.text("Ghi cho xưởng nào?", 34, Look.NAVY, k.title), k.at(16, 0));
+        page.addView(k.text(shop ? "Ghi chip cho món nào?" : "Ghi cho xưởng nào?", 34, Look.NAVY, k.title), k.at(16, 0));
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
-        if (ids.size() > 7) {
+        if (groups.size() > 7) {
             EditText find = field("", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-            find.setHint("Tìm tên xưởng");
+            find.setHint(shop ? "Tìm tên sản phẩm" : "Tìm tên xưởng");
             find.addTextChangedListener(new TextWatcher() {
                 @Override
                 public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
@@ -313,37 +400,38 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
     private void fill(LinearLayout list, String q) {
         list.removeAllViews();
         String want = plain(q.trim());
-        for (int i = 0; i < ids.size(); i++) {
-            String id = ids.get(i);
-            if (!plain(names.get(i)).contains(want)) continue;
+        for (Group g : groups) {
+            if (!plain(g.name).contains(want) || shop && g.todo.isEmpty()) continue;
             if (list.getChildCount() > 0) {
                 View line = new View(this);
                 line.setBackgroundColor(Look.LINE);
                 list.addView(line, new LinearLayout.LayoutParams(-1, k.dp(1)));
             }
-            TextView t = k.text(names.get(i), 18, Look.INK, id.equals(workshop) ? k.bold : k.body);
-            t.setGravity(Gravity.CENTER_VERTICAL);
-            t.setMinHeight(k.dp(60));
-            t.setPadding(0, k.dp(8), 0, k.dp(8));
-            t.setOnClickListener(v -> {
-                workshop = id;
-                store.edit().putString("workshop", id).apply();
-                ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(page.getWindowToken(), 0);
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setMinimumHeight(k.dp(60));
+            row.setPadding(0, k.dp(8), 0, k.dp(8));
+            row.addView(k.text(g.name, 18, Look.INK, g == now ? k.bold : k.body), new LinearLayout.LayoutParams(0, -2, 1));
+            if (shop) {
+                TextView n = k.text(String.valueOf(g.todo.size()), 24, Look.NAVY, k.title);
+                n.setContentDescription(g.todo.size() + " món chưa có chip");
+                n.setPadding(k.dp(16), 0, 0, 0);
+                row.addView(n);
+            }
+            row.setOnClickListener(v -> {
+                now = g;
+                if (!shop) store.edit().putString("workshop", g.id).apply();
+                hideKeys();
                 writeScreen();
             });
-            list.addView(t);
+            list.addView(row);
         }
-        if (list.getChildCount() == 0) list.addView(k.text(ids.isEmpty() ? "Trên web chưa có xưởng nào." : "Không có xưởng nào tên như vậy.", 17, Look.SOFT, k.body), k.at(18, 0));
+        if (list.getChildCount() == 0) list.addView(k.text(!want.isEmpty() ? "Không có tên nào như vậy." : shop ? "Món nào trong kho cũng có chip rồi." : "Trên web chưa có xưởng nào.", 17, Look.SOFT, k.body), k.at(18, 0));
     }
 
     /** Bỏ dấu để gõ "gom" cũng ra "Gốm". */
     private static String plain(String s) {
         return Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}", "").replace('đ', 'd');
-    }
-
-    private String nameOf(String id) {
-        int i = ids.indexOf(id);
-        return i < 0 ? "" : names.get(i);
     }
 
     // ---------- Áp chip ----------
@@ -355,16 +443,17 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         LinearLayout who = new LinearLayout(this);
         who.setOrientation(LinearLayout.VERTICAL);
         top = k.text("Ghi chip cho", 15, Look.MIST, k.body);
-        name = k.text(nameOf(workshop), 22, Color.WHITE, k.title);
+        name = k.text("", 22, Color.WHITE, k.title);
         who.addView(top);
         who.addView(name);
         head.addView(who, new LinearLayout.LayoutParams(0, -2, 1));
         change = k.link("Đổi", Color.WHITE, v -> {
             if (!busy.get()) pickScreen();
         });
-        change.setContentDescription("Đổi xưởng");
+        change.setContentDescription(shop ? "Đổi sản phẩm" : "Đổi xưởng");
         change.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         change.setMinWidth(k.dp(72));
+        change.setVisibility(fixed() && shop ? View.GONE : View.VISIBLE);
         head.addView(change);
         page.addView(head);
 
@@ -388,8 +477,10 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         foot.setGravity(Gravity.CENTER_VERTICAL);
         count = k.text("", 16, Look.MIST, k.body);
         foot.addView(count, new LinearLayout.LayoutParams(0, -2, 1));
-        quit = k.link("Ngắt máy", Color.WHITE, v -> {
-            if (!busy.get()) forget(null);
+        quit = k.link(inApp ? "Quay lại" : "Ngắt máy", Color.WHITE, v -> {
+            if (busy.get()) return;
+            if (inApp) finish();
+            else forget(null);
         });
         foot.addView(quit);
         page.addView(foot, k.at(12, 0));
@@ -397,44 +488,65 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         listen();
     }
 
-    private void say(boolean paper, String t, String b) {
+    private Piece next() {
+        return shop && !now.todo.isEmpty() ? now.todo.get(0) : null;
+    }
+
+    private String label(Piece p) {
+        return p == null ? now.name : now.name + ", số " + p.serial;
+    }
+
+    private void say(boolean paper, String t, String b, String who) {
         int hard = paper ? Look.NAVY : Color.WHITE, soft = paper ? Look.SOFT : Look.MIST;
         for (TextView v : new TextView[] {title, name, change, quit}) v.setTextColor(hard);
         for (TextView v : new TextView[] {body, top, count}) v.setTextColor(soft);
         if (!t.contentEquals(title.getText())) title.setText(t);
         body.setText(b);
+        name.setText(who);
         help.setVisibility(View.GONE);
-        count.setText(done.isEmpty() ? "" : "Đã ghi " + done.size() + " chip");
+        count.setText(shop ? (now.todo.isEmpty() ? "Hết món cần ghi" : "Còn " + now.todo.size() + " món") : done.isEmpty() ? "" : "Đã ghi " + done.size() + " chip");
         back.paper(paper, dial.getX() + dial.getWidth() / 2f, dial.getY() + dial.getHeight() / 2f, dial.getWidth() > 0);
-        bars(paper);
+        Look.bars(this, paper);
     }
 
     private void idle() {
         int s = nfcState();
+        if (shop && now.todo.isEmpty()) return;
+        String who = label(next());
         if (s == 0) {
-            say(false, "Áp chip vào lưng máy", "Giữ yên tới khi máy rung. Chưa thấy gì thì rê chip chậm quanh lưng máy.");
+            say(false, "Áp chip vào lưng máy", "Giữ yên tới khi máy rung. Chưa thấy gì thì rê chip chậm quanh lưng máy.", who);
             dial.idle();
         } else {
-            say(false, s == 1 ? "NFC đang tắt" : "Máy không có NFC", s == 1 ? "Bật NFC rồi quay lại đây là ghi được." : "Cần một điện thoại Android có NFC để ghi chip.");
+            say(false, s == 1 ? "NFC đang tắt" : "Máy không có NFC", s == 1 ? "Bật NFC rồi quay lại đây là ghi được." : "Cần một điện thoại Android có NFC để ghi chip.", who);
             help.setVisibility(s == 1 ? View.VISIBLE : View.GONE);
             dial.off();
         }
     }
 
-    /** Quên phiên trên máy này, và báo máy chủ xóa luôn. */
-    private void forget(String why) {
-        Api old = api();
-        store.edit().remove("token").remove("workshop").apply();
-        done.clear();
-        workshop = "";
-        pairScreen(why);
-        if (why == null) new Thread(() -> {
+    private static void bye(Api old) {
+        new Thread(() -> {
             try {
                 old.call("bye");
             } catch (ChipException e) {
                 // Mất mạng thì phiên cũng tự hết sau một ngày
             }
         }).start();
+    }
+
+    /** Quên phiên trên máy này, và báo máy chủ xóa luôn. */
+    private void forget(String why) {
+        if (inApp) {
+            token = null;
+            endScreen("Phiên ghi chip đã hết", why == null ? "Quay lại rồi mở lại phần ghi chip." : "Quay lại rồi bấm Ghi chip lần nữa.");
+            return;
+        }
+        Api old = api();
+        store.edit().remove("token").remove("workshop").apply();
+        token = null;
+        done.clear();
+        now = null;
+        pairScreen(why);
+        if (why == null) bye(old);
     }
 
     @Override
@@ -462,37 +574,46 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
 
     /** Chạy trên luồng riêng. id rỗng nghĩa là thẻ không nói được chuẩn của NTAG 424. */
     void write(Ntag424.Link link, byte[] id) {
-        String w = workshop;
-        if (screen != WRITE || w.isEmpty() || !busy.compareAndSet(false, true)) return;
+        Group g = now;
+        if (screen != WRITE || g == null || shop && g.todo.isEmpty() || !busy.compareAndSet(false, true)) return;
+        Piece p = next();
+        String who = label(p);
         try {
             if (id == null) throw new ChipException("Đây là tag thường, không có khóa nên không chống giả được. Dùng chip NTAG 424 DNA.");
-            String uid = new ChipWriter(link, api().forWorkshop(w), (n, t) -> ui(() -> {
-                say(false, STEPS[n - 1], "Giữ yên, đừng nhấc chip ra.");
+            // Chip vừa ghi xong còn nằm sát máy, máy đọc lại lần nữa: bỏ qua, đừng tính cho món kế tiếp.
+            String same = vn.cham.ghichip.core.Crypto.hex(id);
+            if (shop && same.equals(lastUid) && SystemClock.elapsedRealtime() - lastAt < 8000) return;
+            String uid = new ChipWriter(link, api().target(shop ? "passport" : "workshop", shop ? p.code : g.id), (n, t) -> ui(() -> {
+                say(false, STEPS[n - 1], "Giữ yên, đừng nhấc chip ra.", who);
                 dial.work(n);
             })).run(id);
+            lastUid = uid;
+            lastAt = SystemClock.elapsedRealtime();
             ui(() -> {
                 done.add(uid);
-                say(true, "Xong, nhấc chip ra", "Chip này đã thuộc về " + nameOf(w) + ". Áp chip tiếp theo để ghi tiếp.");
-                dial.done(nameOf(w), uid, new SimpleDateFormat("dd.MM.yyyy", Locale.ROOT).format(new Date()));
+                if (shop) g.todo.remove(p);
+                Piece q = next();
+                say(true, "Xong, nhấc chip ra", !shop ? "Chip này đã thuộc về " + g.name + ". Áp chip tiếp theo để ghi tiếp." : "Dán chip này lên món số " + p.serial + ". " + (q == null ? "Hết món cần ghi rồi." : "Áp chip tiếp theo cho món số " + q.serial + "."), who);
+                dial.done(g.name, uid, shop ? "SỐ " + p.serial : "ĐÃ GHI", new SimpleDateFormat("dd.MM.yyyy", Locale.ROOT).format(new Date()));
             });
             buzz(0, 220);
         } catch (Api.Expired e) {
             ui(() -> forget(e.getMessage()));
             buzz(0, 80, 90, 80);
         } catch (ChipException e) {
-            failed("Chưa ghi được", e.getMessage());
+            failed("Chưa ghi được", e.getMessage(), who);
         } catch (IOException | SecurityException e) {
-            failed("Chip rời máy sớm quá", "Chip không hỏng đâu. Áp lại và giữ yên lâu hơn, app làm tiếp phần còn lại.");
+            failed("Chip rời máy sớm quá", "Chip không hỏng đâu. Áp lại và giữ yên lâu hơn, app làm tiếp phần còn lại.", who);
         } catch (RuntimeException e) {
-            failed("App gặp lỗi", "Chụp màn hình này gửi nhóm CHẠM: " + e);
+            failed("App gặp lỗi", "Chụp màn hình này gửi nhóm CHẠM: " + e, who);
         } finally {
             busy.set(false);
         }
     }
 
-    private void failed(String t, String b) {
+    private void failed(String t, String b, String who) {
         ui(() -> {
-            say(false, t, b);
+            say(false, t, b, who);
             dial.fail();
         });
         buzz(0, 80, 90, 80);

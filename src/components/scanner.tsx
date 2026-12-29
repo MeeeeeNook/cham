@@ -1,13 +1,12 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCamera } from './camera';
 import { Icon } from './icon';
-import { shrink } from './client';
 import { useF } from './lang';
 
-type Detector = { detect(s: CanvasImageSource): Promise<{ rawValue: string }[]> };
 /** Đọc đường dẫn của tem, trả về trang tương ứng trong ứng dụng. */
-function route(text: string): string | null {
+export function route(text: string): string | null {
   const t = text.trim();
   try {
     const u = new URL(t);
@@ -21,11 +20,9 @@ function route(text: string): string | null {
 export function Scanner() {
   const { t } = useF();
   const router = useRouter();
-  const video = useRef<HTMLVideoElement>(null);
-  const track = useRef<MediaStreamTrack | null>(null);
-  const [state, setState] = useState<'start' | 'on' | 'denied' | 'none'>('start');
-  const [msg, setMsg] = useState(''), [torch, setTorch] = useState<boolean | null>(null), [typed, setTyped] = useState('');
+  const [msg, setMsg] = useState(''), [typed, setTyped] = useState('');
   const gone = useRef(false);
+  useEffect(() => { gone.current = false; }, []);
   const go = useCallback((text: string) => {
     if (gone.current) return true;
     const to = route(text);
@@ -34,48 +31,14 @@ export function Scanner() {
     if (to.startsWith('/t?')) location.href = to; else router.push(to);
     return true;
   }, [router, t]);
-  const decode = useRef<((s: HTMLCanvasElement) => Promise<string | null>) | null>(null);
-  const reader = useCallback(async () => {
-    if (decode.current) return decode.current;
-    const BD = (window as unknown as { BarcodeDetector?: { new (o: object): Detector; getSupportedFormats(): Promise<string[]> } }).BarcodeDetector;
-    if (BD && (await BD.getSupportedFormats().catch(() => [] as string[])).includes('qr_code')) { const d = new BD({ formats: ['qr_code'] }); decode.current = async (c) => (await d.detect(c).catch(() => []))[0]?.rawValue ?? null; }
-    else { const { default: jsQR } = await import('jsqr'); decode.current = async (c) => { const i = c.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, c.width, c.height); return jsQR(i.data, c.width, c.height)?.data ?? null; }; }
-    return decode.current;
-  }, []);
-  useEffect(() => {
-    let stop = false, stream: MediaStream | null = null;
-    gone.current = false;
-    (async () => {
-      if (!navigator.mediaDevices?.getUserMedia) return setState('none');
-      try { stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } } }); }
-      catch (e) { if (!stop) setState((e as DOMException).name === 'NotAllowedError' ? 'denied' : 'none'); return; }
-      if (stop || !video.current) return stream.getTracks().forEach((t) => t.stop());
-      const v = video.current; v.srcObject = stream; await v.play().catch(() => {});
-      track.current = stream.getVideoTracks()[0];
-      if ('torch' in (track.current.getCapabilities?.() ?? {})) setTorch(false);
-      setState('on');
-      const read = await reader(), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true })!;
-      const tick = async () => {
-        if (stop || gone.current) return;
-        if (v.videoWidth && !document.hidden) {
-          const s = Math.min(v.videoWidth, v.videoHeight), n = Math.min(640, s);
-          c.width = c.height = n; g.drawImage(v, (v.videoWidth - s) / 2, (v.videoHeight - s) / 2, s, s, 0, 0, n, n);
-          const hit = await read(c); if (hit && go(hit)) return;
-        }
-        setTimeout(tick, 140);
-      };
-      tick();
-    })();
-    return () => { stop = true; stream?.getTracks().forEach((t) => t.stop()); };
-  }, [go, reader]);
+  const { video, state, torch, flip, photo: read } = useCamera(go);
   async function photo(f?: File) {
     if (!f) return;
     setMsg(t('Đang đọc ảnh…', 'Reading the photo…'));
-    const b = await createImageBitmap(await shrink(f, 1400)), c = document.createElement('canvas'); c.width = b.width; c.height = b.height; c.getContext('2d')!.drawImage(b, 0, 0);
-    const hit = await (await reader())(c); if (!hit) setMsg(t('Không thấy mã QR trong ảnh. Chụp gần và rõ hơn.', 'No QR code in this photo. Move closer and keep it sharp.')); else if (go(hit)) setMsg('');
+    const hit = await read(f); if (!hit) setMsg(t('Không thấy mã QR trong ảnh. Chụp gần và rõ hơn.', 'No QR code in this photo. Move closer and keep it sharp.')); else if (go(hit)) setMsg('');
   }
   return <div className="scn"><div className="cam">{state !== 'none' && state !== 'denied' ? <video ref={video} playsInline muted aria-hidden="true" /> : <div className="nocam"><Icon n="scan" s={44} /><p>{state === 'denied' ? t('Trình duyệt đang chặn camera. Cho phép camera trong cài đặt của trang này rồi tải lại.', 'Your browser is blocking the camera. Allow it in the site settings, then reload.') : t('Máy này không mở được camera. Bạn gõ số hộ chiếu, chọn ảnh có mã QR, hoặc dùng điện thoại quét.', 'No camera here. Type the passport number, choose a photo of the QR code, or use your phone.')}</p></div>}
-      {(state === 'on' || state === 'start') && <div className="aim" />}{torch !== null && <button className="ic" aria-pressed={torch} aria-label={torch ? t('Tắt đèn', 'Light off') : t('Bật đèn', 'Light on')} onClick={async () => { await track.current?.applyConstraints({ advanced: [{ torch: !torch } as MediaTrackConstraintSet] }); setTorch(!torch); }}><Icon n="light" /></button>}</div>
+      {(state === 'on' || state === 'start') && <div className="aim" />}{torch !== null && <button className="ic" aria-pressed={torch} aria-label={torch ? t('Tắt đèn', 'Light off') : t('Bật đèn', 'Light on')} onClick={flip}><Icon n="light" /></button>}</div>
     <div className="stack" style={{ gap: 14, alignContent: 'start' }}><p aria-live="polite" className={msg ? 'msg warn' : 'muted'}>{msg || (state === 'start' ? t('Đang mở camera…', 'Opening the camera…') : t('Đưa mã QR vào khung. Tem NFC thì áp lưng điện thoại vào tem, không cần mở trang này.', 'Point at the QR code. For an NFC tag, touch your phone to it; you do not need this page.'))}</p>
       <form className="stack s" onSubmit={(e) => { e.preventDefault(); if (!route(typed)) setMsg(t('Số hộ chiếu gồm 10 ký tự, in dưới mã QR.', 'The passport number has 10 characters, printed under the QR code.')); else go(typed); }}><label className="legend" htmlFor="so">{t('Hoặc gõ số hộ chiếu, 10 ký tự', 'Or type the passport number, 10 characters')}</label><div className="row"><input id="so" className="in grow" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="ABCDE-12345" autoCapitalize="characters" autoComplete="off" autoCorrect="off" enterKeyHint="go" /><button className="btn">{t('Xem', 'Open')}</button></div></form>
       <label className="btn alt" style={{ justifySelf: 'start' }}><Icon n="camera" s={19} />{t('Chọn ảnh có mã QR', 'Choose a photo of a QR code')}<input type="file" accept="image/*" className="sr" onChange={(e) => { photo(e.target.files?.[0]).catch(() => setMsg(t('Không đọc được ảnh này.', 'This photo could not be read.'))); e.target.value = ''; }} /></label></div></div>;

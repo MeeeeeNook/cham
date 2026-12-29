@@ -199,3 +199,35 @@ dialog.sheet{border:0;padding:0;margin:auto 0 0;width:100%;max-width:100%;border
 .toast{position:fixed;left:50%;bottom:calc(var(--sab) + 90px);translate:-50% 0;z-index:90;background:var(--ink);color:#fff;border-radius:12px;padding:12px 18px;font-size:15px;max-width:calc(100vw - 32px);box-shadow:0 8px 30px rgba(17,26,69,.25)}
 .diff{display:grid;gap:14px} .diff>div{display:grid;gap:6px 20px;grid-template-columns:minmax(0,1fr)} .diff p{border-radius:10px;padding:10px 12px;font-size:15px;background:var(--wash)} .diff .now{background:var(--ok-bg)}
 @media(min-width:760px){.diff>div{grid-template-columns:1fr 1fr} .diff>div>b{grid-column:1/-1}}
+
+/* màn đầu của app trên điện thoại */
+.hub{background:var(--cham);color:#fff;margin:0 calc(var(--pad)*-1) 24px;padding:calc(var(--sat) + 18px) var(--pad) 22px;position:relative;overflow:hidden}
+.hub>*{position:relative} .hub>svg.weave{position:absolute;inset:0;width:100%;height:100%;opacity:.07}
+.hub h1{font:700 30px/1.08 var(--disp)} .hub>p{color:#c9d3ec;margin:4px 0 18px} .hub .ic{color:#fff;margin:-6px -8px -6px 0} .hub .ic:active{background:rgba(255,255,255,.14)}
+.hub b{font:700 25px/1.08 var(--disp);display:block} .hub small{display:block;font-size:14.5px;line-height:1.35;margin-top:4px}
+.hub .big{display:flex;align-items:center;min-height:142px;background:#fff;color:var(--cham);border-radius:16px;padding:18px 0 18px 18px;overflow:hidden;position:relative}
+.hub .big>span{width:54%} .hub .big b{font-size:32px} .hub .big small{color:var(--ink2)} .hub .big>svg{position:absolute;right:-34px;top:50%;width:196px;height:196px;translate:0 -50%}
+.hub .big:active{background:var(--wash)}
+.duo2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px} .duo2>a{background:#2a3873;border-radius:16px;min-height:146px;padding:16px;display:flex;flex-direction:column;justify-content:flex-end;position:relative;overflow:hidden} .duo2>a:active{background:#33428a}
+.duo2 small{color:#c9d3ec} .duo2 .qrx,.duo2 .icx{position:absolute;left:16px;top:16px;width:46px;height:46px;color:#8ea3d6} .duo2 .icx{left:12px;top:12px;width:54px;height:54px} .duo2 .icx svg{width:54px;height:54px;stroke-width:1.5} .duo2 .qrx svg{display:block;width:100%;height:100%}
+.duo2 b,.duo2 small{position:relative}
+
+/* kho hàng */
+.stock>p:first-child{font-size:17px} .stock>p>b{font:700 54px/1 var(--disp);font-variant-numeric:tabular-nums;margin-right:4px}
+.do3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px;max-width:560px} .do3 a{display:grid;justify-items:center;gap:7px;background:var(--cham);color:#fff;border-radius:14px;padding:16px 6px 13px;font-weight:600;font-size:15px} .do3 a:active{background:var(--cham-d)}
+.qty{font:700 28px/1 var(--disp);font-variant-numeric:tabular-nums} .qty.z{color:#9aa4bd}
+.seg4{display:grid;grid-template-columns:repeat(4,1fr);background:var(--wash);border-radius:12px;padding:4px} .seg4 a{display:grid;place-items:center;min-height:44px;border-radius:9px;font-weight:600;font-size:15px;color:var(--ink2)} .seg4 a[aria-current]{background:var(--cham);color:#fff}
+.sscan{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)} .sscan .cam{aspect-ratio:1;max-height:46dvh;width:100%}
+.pickone{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px} .pickone legend{margin-bottom:8px;padding:0} .pickone label{cursor:pointer} .pickone input{position:absolute;opacity:0} .pickone span{display:grid;place-items:center;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid #b9c3da;font-weight:500} .pickone input:checked+span{background:var(--cham);border-color:var(--cham);color:#fff} .pickone input:focus-visible+span{outline:3px solid var(--cham-m);outline-offset:2px}
+.chipl{display:grid} .chipl>div{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)} .chipl>div:first-child{border-top:0} .chipl .thumb{width:56px;height:56px;border-radius:10px} .chipl>div>.stack{justify-items:end}
+.paircode{font-size:38px;font-weight:800;letter-spacing:.06em;text-align:center;padding:14px 0}
+.card .btns>.stack,.btns>.stack{flex:1}
+
+@media (max-width:899px){
+  .portal .bar{background:#fff} .portal .bar h1{font:700 27px/1.1 var(--disp);color:var(--cham)}
+  .portal .card,.portal .list,.portal .panel{border-radius:0;background:none;padding-left:0;padding-right:0} .portal .list>*{padding-left:0;padding-right:0} .portal .panel{padding-top:0} .portal .card{padding-top:2px;padding-bottom:2px} .chip i{font-style:normal;opacity:.7} .portal .panel:not(.flat)>.tb{margin:0} .portal .tb>a{padding-left:0;padding-right:0} .portal .kpi{border-radius:14px;border:1px solid var(--line)}
+  .tabs a.main i{border-radius:50%;width:54px;height:54px;margin-top:-26px}
+  .auth{align-content:start;padding-top:0} .auth .cover{background:var(--cham);color:#fff;margin:0 calc(var(--pad)*-1) 6px;padding:calc(var(--sat) + 22px) var(--pad) 30px;position:relative} .auth .cover>*{position:relative} .auth .cover>svg.weave{position:absolute;inset:0;width:100%;height:100%;opacity:.07}
+  .auth .cover .logo{color:#fff} .auth .cover h1{font:700 40px/1.05 var(--disp);margin-top:44px} .auth .cover p{color:#c9d3ec;margin-top:6px} .auth .cover .pop>summary:hover{background:none} .auth .cover .pop>div{color:var(--ink)}
+}
+@media (min-width:900px){.auth .cover svg.weave{display:none} .auth .cover{display:grid;gap:20px} .hub+*{margin-top:0}}

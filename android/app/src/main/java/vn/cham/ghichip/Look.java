@@ -1,13 +1,16 @@
 package vn.cham.ghichip;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -25,6 +28,36 @@ final class Look {
         body = Typeface.createFromAsset(c.getAssets(), "chu.ttf");
         bold = Typeface.createFromAsset(c.getAssets(), "chu-dam.ttf");
         title = Typeface.createFromAsset(c.getAssets(), "tieu-de.ttf");
+    }
+
+    interface Pad {
+        void set(int left, int top, int right, int bottom);
+    }
+
+    /** Nền tràn ra sau thanh trạng thái, còn nội dung chừa đúng phần bị che, kể cả bàn phím. */
+    @SuppressWarnings("deprecation")
+    static void insets(View root, Pad p) {
+        root.setOnApplyWindowInsetsListener((v, i) -> {
+            p.set(i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(), i.getSystemWindowInsetRight(), i.getSystemWindowInsetBottom());
+            return i;
+        });
+    }
+
+    @SuppressWarnings("deprecation")
+    static void bars(Activity a, boolean paper) {
+        int f = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | (paper ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : 0);
+        a.getWindow().setStatusBarColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 28 && a.getWindow().getAttributes().layoutInDisplayCutoutMode != WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES) {
+            WindowManager.LayoutParams w = a.getWindow().getAttributes();
+            w.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            a.getWindow().setAttributes(w);
+        }
+        if (Build.VERSION.SDK_INT >= 27) {
+            a.getWindow().setNavigationBarColor(Color.TRANSPARENT);
+            f |= View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | (paper ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
+        }
+        if (Build.VERSION.SDK_INT >= 29) a.getWindow().setNavigationBarContrastEnforced(false);
+        a.getWindow().getDecorView().setSystemUiVisibility(f);
     }
 
     int dp(float v) {

@@ -240,11 +240,28 @@ export const passports = pgTable('passports', {
   ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
   claimedAt: at('claimed_at'),
   orderItemId: uuid('order_item_id'),
+  /* Sổ kho của xưởng, không hiện cho khách. Còn trong kho: chưa xuất, chưa có chủ, chưa thu hồi. */
+  place: text('place').notNull().default(''),
+  outAt: at('out_at'),
+  outWhy: text('out_why').notNull().default(''),
+  seenAt: at('seen_at'), // lần cuối quét thấy khi kiểm kho
   createdAt: created(),
 }, (t) => [
   index('passports_batch').on(t.batchId), index('passports_owner').on(t.ownerId), index('passports_workshop').on(t.workshopId, t.createdAt),
   uniqueIndex('passports_serial').on(t.productId, t.serial),
 ]);
+
+export type MoveKind = 'in' | 'out';
+export const stockMoves = pgTable('stock_moves', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  workshopId: uuid('workshop_id').notNull().references(() => workshops.id, { onDelete: 'cascade' }),
+  passportId: uuid('passport_id').notNull().references(() => passports.id, { onDelete: 'cascade' }),
+  kind: text('kind').$type<MoveKind>().notNull(),
+  why: text('why').notNull().default(''),
+  place: text('place').notNull().default(''),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: created(),
+}, (t) => [index('moves_workshop').on(t.workshopId, t.createdAt), index('moves_passport').on(t.passportId, t.id)]);
 
 export type EventType = 'issued' | 'nfc' | 'shipped' | 'claimed' | 'transferred' | 'recalled' | 'restored';
 export const passportEvents = pgTable('passport_events', {
@@ -284,7 +301,8 @@ export const nfcTags = pgTable('nfc_tags', {
 /** Máy Android được phép ghi chip. Ghép bằng mã dùng một lần, chỉ ghi được chip, hết hạn sau một ngày. */
 export const nfcWriters = pgTable('nfc_writers', {
   id: id(),
-  adminId: uuid('admin_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  adminId: uuid('admin_id').notNull().references(() => users.id, { onDelete: 'cascade' }), // người tạo mã: quản trị, hoặc người của xưởng
+  workshopId: uuid('workshop_id').references(() => workshops.id, { onDelete: 'cascade' }), // có thì máy chỉ ghi được chip cho xưởng này
   code: text('code').unique(), // sha256 của mã ghép, dùng xong thì xóa
   token: text('token').unique(), // sha256 của khóa phiên trong app
   device: text('device').notNull().default(''),
@@ -554,6 +572,7 @@ export const productImageRel = relations(productImages, ({ one }) => ({
   product: one(products, { fields: [productImages.productId], references: [products.id] }),
 }));
 export const batchRel = relations(batches, ({ one, many }) => ({
+  workshop: one(workshops, { fields: [batches.workshopId], references: [workshops.id] }),
   product: one(products, { fields: [batches.productId], references: [products.id] }), passports: many(passports),
 }));
 export const passportRel = relations(passports, ({ one, many }) => ({

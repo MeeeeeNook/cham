@@ -6,11 +6,11 @@ const config: NextConfig = {
   outputFileTracingIncludes: { '/quan-tri/cai-dat': ['./public/mau/*.jpg'] },
   experimental: { serverActions: { bodySizeLimit: '1mb' } },
   async redirects() {
-    return [...Object.entries(MOVED).flatMap(([k, l]) => l.map(([a, b]) => ({ source: `/${k}/${a}`, destination: `/${k}/${b}`, permanent: true }))), { source: '/gioi-thieu.html', destination: '/hoi-dong', permanent: false }, { source: '/bat-dau', destination: '/', permanent: false }, { source: '/quan-tri/so-tay', destination: '/giai-thich-cham.pdf', permanent: false }];
+    return [...Object.entries(MOVED).flatMap(([k, l]) => l.map(([a, b]) => ({ source: `/${k}/${a}`, destination: `/${k}/${b}`, permanent: true }))), { source: '/gioi-thieu.html', destination: '/hoi-dong', permanent: false }, { source: '/cham-ghi-chip.apk', destination: '/cham-app.apk', permanent: false }, { source: '/bat-dau', destination: '/', permanent: false }, { source: '/quan-tri/so-tay', destination: '/giai-thich-cham.pdf', permanent: false }];
   },
   async headers() {
     return [
-      { source: '/cham-ghi-chip.apk', headers: [{ key: 'Content-Type', value: 'application/vnd.android.package-archive' }, { key: 'Content-Disposition', value: 'attachment; filename="cham-ghi-chip.apk"' }] },
+      { source: '/cham-app.apk', headers: [{ key: 'Content-Type', value: 'application/vnd.android.package-archive' }, { key: 'Content-Disposition', value: 'attachment; filename="cham.apk"' }] },
       {
         source: '/(.*)',
         headers: [

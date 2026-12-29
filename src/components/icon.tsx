@@ -5,6 +5,7 @@ const P: Record<string, string> = {
   plus: 'M12 5v14M5 12h14', check: 'M5 13l4 4L19 7', warn: 'M12 4v10M12 19h.01', cross: 'M6 6l12 12M18 6L6 18', heart: 'M12 20C5 15 3 12 3 8.5a4.5 4.5 0 019-1 4.5 4.5 0 019 1c0 3.5-2 6.5-9 11.5z', share: 'M12 15V4M8 8l4-4 4 4M5 13v7h14v-7',
   search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5', mic: 'M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3zM6 12a6 6 0 0012 0M12 18v3', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', more: 'M5 12h.01M12 12h.01M19 12h.01', order: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
   pass: 'M6 3h12v18H6zM12 13a3 3 0 100-6 3 3 0 000 6M9 17h6', light: 'M13 3L6 14h5l-1 7 7-11h-5z', camera: 'M4 8h4l2-3h4l2 3h4v11H4zM12 16a3 3 0 100-6 3 3 0 000 6', chart: 'M5 20V11M12 20V4M19 20v-6', shield: 'M12 3l8 3v6c0 5-3 7.5-8 9-5-1.5-8-4-8-9V6z', store: 'M4 9l1.5-5h13L20 9M5 9v11h14V9M10 20v-6h4v6', next: 'M9 5l7 7-7 7',
+  in: 'M12 4v11M7 11l5 5 5-5M4 20h16', out: 'M12 16V5M7 9l5-5 5 5M4 20h16', tally: 'M10 6h10M10 12h10M10 18h10M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2', stock: 'M4 3v18M20 3v18M4 11h16M4 19h16M7 11V6h5v5M13 19v-5h4v5', qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2M20 14v6M14 20h3',
 };
 export function Icon({ n, s = 24 }: { n: keyof typeof P | string; s?: number }) {
   const thick = n === 'more' ? 3.2 : n === 'warn' ? 2.6 : 1.9;

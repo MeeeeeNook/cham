@@ -5,6 +5,7 @@ import '@fontsource/be-vietnam-pro/700.css';
 import '@fontsource-variable/phudu';
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { LangProvider } from '@/components/lang';
 import { getLang } from '@/lib/lang';
@@ -17,12 +18,12 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(site),
     title: { default: en ? 'CHẠM – Digital passports for Vietnamese handicrafts' : 'CHẠM – Hộ chiếu số cho hàng thủ công Việt', template: '%s | CHẠM' },
     description: en ? 'Scan the tag to see who made a piece, what it is made of and which village it comes from.' : 'Quét tem để biết ai làm ra món đồ, làm bằng gì, ở làng nghề nào.',
-    applicationName: 'CHẠM', appleWebApp: { capable: true, title: 'CHẠM', statusBarStyle: 'default' }, formatDetection: { telephone: false },
+    manifest: '/icon-cham.webmanifest', applicationName: 'CHẠM', appleWebApp: { capable: true, title: 'CHẠM', statusBarStyle: 'default' }, formatDetection: { telephone: false },
     openGraph: { siteName: 'CHẠM', images: ['/web/chia-se.jpg'] },
   };
 }
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#f3f5fa' };
 export default async function Root({ children }: { children: ReactNode }) {
-  const lang = await getLang();
-  return <html lang={lang}><body><LangProvider lang={lang}>{children}</LangProvider></body></html>;
+  const lang = await getLang(), app = /ChamApp\//.test((await headers()).get('user-agent') ?? '');
+  return <html lang={lang}><body>{/* eslint-disable-next-line @next/next/no-sync-scripts */}{app && <script src="/cham-app.js" />}<LangProvider lang={lang}>{children}</LangProvider></body></html>;
 }

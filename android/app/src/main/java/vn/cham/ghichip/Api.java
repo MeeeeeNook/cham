@@ -21,17 +21,26 @@ final class Api implements ChipWriter.Server {
         }
     }
 
+    /** Máy chủ hiểu yêu cầu nhưng không cho làm. Gửi lại cũng vậy. */
+    static final class Refused extends ChipException {
+        Refused(String m) {
+            super(m);
+        }
+    }
+
     private final String base, token;
-    private String workshop = "";
+    private String key = "workshop", target = "";
 
     Api(String base, String token) {
         this.base = base;
         this.token = token;
     }
 
-    Api forWorkshop(String id) {
+    /** Chip sắp ghi thuộc về đâu: một món đồ (passport) hoặc một xưởng (workshop). */
+    Api target(String key, String value) {
         Api a = new Api(base, token);
-        a.workshop = id;
+        a.key = key;
+        a.target = value;
         return a;
     }
 
@@ -57,7 +66,7 @@ final class Api implements ChipWriter.Server {
             JSONObject r = new JSONObject(b.toString("UTF-8"));
             if (code == 200) return r;
             String m = r.optString("error", "Máy chủ báo lỗi " + code + ".");
-            throw code == 401 ? new Expired(m) : new ChipException(m);
+            throw code == 401 ? new Expired(m) : code == 422 ? new Refused(m) : new ChipException(m);
         } catch (IOException e) {
             throw new ChipException("Không kết nối được với web CHẠM. Kiểm tra mạng rồi thử lại.");
         } catch (JSONException e) {
@@ -69,7 +78,7 @@ final class Api implements ChipWriter.Server {
 
     @Override
     public ChipWriter.Plan open(String uid) throws ChipException {
-        JSONObject r = call("open", "uid", uid, "workshop", workshop), k = r.optJSONObject("keys");
+        JSONObject r = call("open", "uid", uid, key, target), k = r.optJSONObject("keys");
         ChipWriter.Plan p = new ChipWriter.Plan();
         try {
             p.url = r.getString("url");
@@ -99,9 +108,9 @@ final class Api implements ChipWriter.Server {
         ChipException last = null;
         for (int i = 0; i < 3; i++) {
             try {
-                call("done", "uid", uid);
+                call("done", "uid", uid, key, target);
                 return;
-            } catch (Expired e) {
+            } catch (Expired | Refused e) {
                 throw e;
             } catch (ChipException e) {
                 last = e;

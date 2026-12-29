@@ -49,7 +49,7 @@ export function checkMac(fileKey: Buffer, uid: Buffer, counter: number, m: strin
 /** Khóa riêng cho từng chip, suy ra từ khóa gốc. Lộ một chip không ảnh hưởng chip khác. */
 export function tagKeys(master: string, uid: string) {
   const d = (s: string) => createHmac('sha256', Buffer.from(master, 'hex')).update(s).digest().subarray(0, 16);
-  return { meta: d('cham:meta'), file: d(`cham:file:${uid.toUpperCase()}`) };
+  return { app: d(`cham:app:${uid.toUpperCase()}`), meta: d('cham:meta'), file: d(`cham:file:${uid.toUpperCase()}`) };
 }
 /** Tạo đường dẫn giống hệt chip thật, dùng cho tem thử. */
 export function simulateTap(master: string, uid: string, counter: number) {

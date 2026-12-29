@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="cham">#1A275E</color>
+    <color name="dau">#C9372C</color>
+    <string name="app">CHẠM Ghi chip</string>
+    <style name="Cham" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#1A275E</item>
+        <item name="android:windowBackground">@color/cham</item>
+        <item name="android:forceDarkAllowed" tools:targetApi="29" xmlns:tools="http://schemas.android.com/tools">false</item>
+    </style>
+</resources>

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { makeTransfer, proofCode } from '@/actions/buyer';
 import { invite } from '@/actions/workshop';
-import { resetLink, tapTest } from '@/actions/admin';
+import { pairWriter, resetLink, tapTest } from '@/actions/admin';
 import type { Result } from '@/lib/act';
 import { useF } from './lang';
 import { Copy, Field, Form, Share, Sheet, Submit } from './client';
@@ -44,3 +44,10 @@ export function InviteSheet({ w, name }: { w: string; name: string }) {
 }
 export const ResetSheet = ({ id, name }: { id: string; name: string }) => <Sheet title="Đặt lại mật khẩu" trigger="Tạo link đặt lại mật khẩu"><p>Gọi cho {name} để xác minh trước. Ai có đường dẫn này đều đổi được mật khẩu.</p><LinkForm action={resetLink} hidden={{ id }} button="Đã xác minh, tạo đường dẫn" title="Đặt lại mật khẩu CHẠM" note="Đường dẫn dùng một lần, có giá trị 24 giờ." /></Sheet>;
 export const TapButton = ({ id }: { id: string }) => <Sheet title="Chạm thử" trigger="Chạm thử" className="btn alt sm"><p>Tạo một lần chạm giống hệt chip thật. Mở lại đường dẫn lần hai sẽ bị từ chối.</p><LinkForm action={tapTest} hidden={{ id }} button="Tạo lần chạm" title="Chạm thử" note="Đã tạo." open="Mở như vừa chạm" /></Sheet>;
+
+export function PairSheet() {
+  const [code, set] = useState('');
+  return <Sheet title="Ghép máy Android" trigger="Lấy mã ghép máy" className="btn full">{code
+    ? <div className="stack"><p>Mở app CHẠM Ghi chip trên máy Android rồi nhập mã này.</p><p className="num" style={{ fontSize: 38, fontWeight: 800, letterSpacing: '.06em', textAlign: 'center', padding: '14px 0' }}>{code}</p><p className="small muted">Mã dùng một lần, hết hạn sau 10 phút. Máy đã ghép ghi được chip trong 24 giờ rồi tự ngắt.</p></div>
+    : <Form action={pairWriter} onDone={(r) => r.data?.code && set(r.data.code)}><p>Máy ghép chỉ ghi được chip, không vào được trang quản trị. Mượn máy người khác cũng không phải gõ mật khẩu.</p><Submit busy="Đang tạo…">Tạo mã</Submit></Form>}</Sheet>;
+}

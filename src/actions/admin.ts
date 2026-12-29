@@ -1,6 +1,6 @@
 'use server';
 import { and, count, eq, gt } from 'drizzle-orm';
-import { db, follows, nfcTags, subscriptions, villageManagers, passwordResets, products, reports, sessions, users, villages, workshops } from '@/db';
+import { db, follows, nfcTags, nfcWriters, subscriptions, villageManagers, passwordResets, products, reports, sessions, users, villages, workshops } from '@/db';
 import { act } from '@/lib/act';
 import { L } from '@/lib/fmt';
 import { actAdmin } from '@/lib/auth';
@@ -15,6 +15,7 @@ import { notify, staffOf } from '@/lib/notify';
 import { BANK_KEYS, setSetting } from '@/lib/settings';
 import { settlePlan } from '@/lib/plans';
 import { cleanUid } from '@/lib/tag';
+import { newPairCode } from '@/lib/writer';
 import { nfcMaster } from '@/lib/tap';
 import { mustId, Oops, sha, slugify, str, token, uid } from '@/lib/util';
 import { BANKS } from '@/lib/vietqr';
@@ -104,6 +105,8 @@ export const addTestTag = act(async (fd) => {
   return { ok: `Đã tạo tem ảo ${u}.` };
 });
 export const setTag = act(async (fd) => { await actAdmin(); await db.update(nfcTags).set({ disabled: fd.get('to') === 'off' }).where(eq(nfcTags.id, mustId(fd))); return { ok: 'Đã lưu.' }; });
+export const pairWriter = act(async () => { const me = await actAdmin(); const code = await newPairCode(me.id); await log(me.id, 'Tạo mã ghép máy ghi chip', 'Chip NFC', { href: '/quan-tri/nfc' }); return { data: { code } }; });
+export const dropWriter = act(async (fd) => { await actAdmin(); await db.delete(nfcWriters).where(eq(nfcWriters.id, mustId(fd))); return { ok: 'Đã ngắt. Máy đó không ghi chip được nữa.' }; });
 export const tapTest = act(async (fd) => {
   await actAdmin();
   const [t] = await db.select().from(nfcTags).where(eq(nfcTags.id, mustId(fd)));

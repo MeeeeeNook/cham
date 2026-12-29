@@ -279,6 +279,18 @@ export const nfcTags = pgTable('nfc_tags', {
   counter: integer('counter').notNull().default(0),
   virtual: boolean('virtual').notNull().default(false),
   disabled: boolean('disabled').notNull().default(false),
+  writtenAt: at('written_at'), // app ghi chip xong lúc nào
+  writtenUrl: text('written_url').notNull().default(''), // địa chỉ web đang nằm trong chip
+  createdAt: created(),
+});
+/** Máy Android được phép ghi chip. Ghép bằng mã dùng một lần, chỉ ghi được chip, hết hạn sau một ngày. */
+export const nfcWriters = pgTable('nfc_writers', {
+  id: id(),
+  adminId: uuid('admin_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  code: text('code').unique(), // sha256 của mã ghép, dùng xong thì xóa
+  token: text('token').unique(), // sha256 của khóa phiên trong app
+  device: text('device').notNull().default(''),
+  expiresAt: at('expires_at').notNull(),
   createdAt: created(),
 });
 

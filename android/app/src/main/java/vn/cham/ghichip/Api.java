@@ -1,0 +1,112 @@
+package vn.cham.ghichip;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONException;
+import org.json.JSONObject;
+import vn.cham.ghichip.core.ChipException;
+import vn.cham.ghichip.core.ChipWriter;
+import vn.cham.ghichip.core.Crypto;
+
+/** Nói chuyện với web CHẠM. Lỗi mạng đổi thành ChipException để không lẫn với lỗi rời chip. */
+final class Api implements ChipWriter.Server {
+    /** Phiên ghép đã hết hoặc bị ngắt trên web. */
+    static final class Expired extends ChipException {
+        Expired(String m) {
+            super(m);
+        }
+    }
+
+    private final String base, token;
+    private String workshop = "";
+
+    Api(String base, String token) {
+        this.base = base;
+        this.token = token;
+    }
+
+    Api forWorkshop(String id) {
+        Api a = new Api(base, token);
+        a.workshop = id;
+        return a;
+    }
+
+    JSONObject call(String op, String... kv) throws ChipException {
+        HttpURLConnection c = null;
+        try {
+            JSONObject o = new JSONObject().put("op", op);
+            for (int i = 0; i < kv.length; i += 2) o.put(kv[i], kv[i + 1]);
+            c = (HttpURLConnection) new URL(base + "/api/chip").openConnection();
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(20000);
+            c.setInstanceFollowRedirects(false);
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            if (token != null) c.setRequestProperty("Authorization", "Bearer " + token);
+            c.getOutputStream().write(o.toString().getBytes(StandardCharsets.UTF_8));
+            int code = c.getResponseCode();
+            InputStream in = code < 400 ? c.getInputStream() : c.getErrorStream();
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            if (in != null) for (int n; (n = in.read(buf)) > 0 && b.size() < 2000000; ) b.write(buf, 0, n);
+            JSONObject r = new JSONObject(b.toString("UTF-8"));
+            if (code == 200) return r;
+            String m = r.optString("error", "Máy chủ báo lỗi " + code + ".");
+            throw code == 401 ? new Expired(m) : new ChipException(m);
+        } catch (IOException e) {
+            throw new ChipException("Không kết nối được với web CHẠM. Kiểm tra mạng rồi thử lại.");
+        } catch (JSONException e) {
+            throw new ChipException("Địa chỉ web này không phải CHẠM, hoặc web đang bảo trì.");
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    @Override
+    public ChipWriter.Plan open(String uid) throws ChipException {
+        JSONObject r = call("open", "uid", uid, "workshop", workshop), k = r.optJSONObject("keys");
+        ChipWriter.Plan p = new ChipWriter.Plan();
+        try {
+            p.url = r.getString("url");
+            p.written = r.getBoolean("written");
+            p.app = key(k, "app");
+            p.meta = key(k, "meta");
+            p.file = key(k, "file");
+        } catch (JSONException | IllegalArgumentException | NullPointerException e) {
+            throw new ChipException("Máy chủ trả lời thiếu thông tin. Tải bản app mới trên trang Chip NFC.");
+        }
+        return p;
+    }
+
+    private static byte[] key(JSONObject k, String n) throws JSONException {
+        byte[] b = Crypto.hex(k.getString(n));
+        if (b.length != 16) throw new IllegalArgumentException(n);
+        return b;
+    }
+
+    @Override
+    public void check(String uid, String e, String m) throws ChipException {
+        call("check", "uid", uid, "e", e, "m", m);
+    }
+
+    @Override
+    public void done(String uid) throws ChipException {
+        ChipException last = null;
+        for (int i = 0; i < 3; i++) {
+            try {
+                call("done", "uid", uid);
+                return;
+            } catch (Expired e) {
+                throw e;
+            } catch (ChipException e) {
+                last = e;
+            }
+        }
+        throw new ChipException("Chip đã ghi và khóa xong, nhưng chưa báo được về web. Có mạng lại thì áp chip này thêm một lần. (" + last.getMessage() + ")");
+    }
+}

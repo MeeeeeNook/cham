@@ -1,5 +1,5 @@
 {
-  "id": "06c855cb-99fc-441e-ab35-60f903ccdf63",
+  "id": "fcced6f0-646b-4c10-9d61-42b03be66256",
   "prevId": "f7f09047-e64e-4273-acd7-7b7d72abdfaf",
   "version": "7",
   "dialect": "postgresql",
@@ -1319,6 +1319,19 @@
           "notNull": true,
           "default": false
         },
+        "written_at": {
+          "name": "written_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "written_url": {
+          "name": "written_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1372,6 +1385,94 @@
           "nullsNotDistinct": false,
           "columns": [
             "passport_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "cham.nfc_writers": {
+      "name": "nfc_writers",
+      "schema": "cham",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "admin_id": {
+          "name": "admin_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "device": {
+          "name": "device",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "nfc_writers_admin_id_users_id_fk": {
+          "name": "nfc_writers_admin_id_users_id_fk",
+          "tableFrom": "nfc_writers",
+          "tableTo": "users",
+          "schemaTo": "cham",
+          "columnsFrom": [
+            "admin_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "nfc_writers_code_unique": {
+          "name": "nfc_writers_code_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "code"
+          ]
+        },
+        "nfc_writers_token_unique": {
+          "name": "nfc_writers_token_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token"
           ]
         }
       },
@@ -2439,12 +2540,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "nap": {
-          "name": "nap",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "published_at": {
           "name": "published_at",
@@ -4054,12 +4149,6 @@
           "notNull": true,
           "default": false
         },
-        "nap": {
-          "name": "nap",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "guest": {
           "name": "guest",
           "type": "boolean",
@@ -4452,12 +4541,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "nap": {
-          "name": "nap",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",

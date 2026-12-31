@@ -21,10 +21,10 @@ final class Check {
 
     public static void main(String[] args) throws Exception {
         int bad = 0;
-        for (Method m : ChipTest.class.getDeclaredMethods()) {
+        for (Class<?> c : new Class<?>[] {ChipTest.class, PlainTest.class}) for (Method m : c.getDeclaredMethods()) {
             if (!m.isAnnotationPresent(Test.class)) continue;
             try {
-                m.invoke(new ChipTest());
+                m.invoke(c.getDeclaredConstructor().newInstance());
                 System.out.println("ok   " + m.getName());
             } catch (java.lang.reflect.InvocationTargetException e) {
                 bad++;

@@ -1,36 +1,42 @@
 package vn.cham.ghichip.core;
 
-/** Mở chip giả lập của bài kiểm tra cho bản chạy thử. */
-public final class DemoChip implements Ntag424.Link {
-    private final FakeChip c;
-    private final int wait;
+import java.io.IOException;
 
-    public DemoChip(String uid, int wait) {
-        c = new FakeChip(uid);
+/** Mở thẻ giả lập của bài kiểm tra cho bản chạy thử: "424", "213", "215", "khoa" (213 đã khóa). */
+public final class DemoChip {
+    private final FakeChip c;
+    private final FakeNtag n;
+    private final int wait;
+    /** Còn nằm sát máy hay đã nhấc ra. */
+    public volatile boolean on = true;
+
+    public DemoChip(String uid, String kind, int wait) {
+        c = kind.equals("424") ? new FakeChip(uid) : null;
+        n = c != null ? null : new FakeNtag(uid, kind.equals("215") ? 215 : 213);
+        if (kind.equals("khoa")) n.mem[2][2] = (byte) 0xF0;
         this.wait = wait;
     }
 
+    public boolean iso() {
+        return c != null;
+    }
+
     public DemoChip tap(int cut) {
-        c.retap();
-        c.cutAt = cut;
+        on = true;
+        if (c != null) {
+            c.retap();
+            c.cutAt = cut;
+        } else n.retap(cut, false);
         return this;
     }
 
-    /** Đường dẫn chip sinh ra ở lần chạm kế tiếp, như khi người mua chạm điện thoại. */
-    public String live() throws Exception {
-        Ntag424 n = new Ntag424(tap(-1));
-        n.selectApp();
-        n.selectNdef();
-        byte[] h = n.readNdef(2);
-        n.selectApp();
-        n.selectNdef();
-        byte[] b = n.readNdef(2 + (h[1] & 255));
-        return "https://" + new String(b, 7, b.length - 7, "US-ASCII");
+    public byte[] send(byte[] a) throws IOException {
+        if (!on) throw new IOException("đã nhấc");
+        android.os.SystemClock.sleep(wait);
+        return c != null ? c.send(a) : n.send(a);
     }
 
-    @Override
-    public byte[] send(byte[] a) throws java.io.IOException {
-        android.os.SystemClock.sleep(wait);
-        return c.send(a);
+    public String url() {
+        return n == null ? "" : n.url() + " khóa " + n.closed();
     }
 }

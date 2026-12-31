@@ -12,9 +12,10 @@ import org.json.JSONObject;
 import vn.cham.ghichip.core.ChipException;
 import vn.cham.ghichip.core.ChipWriter;
 import vn.cham.ghichip.core.Crypto;
+import vn.cham.ghichip.core.PlainWriter;
 
 /** Nói chuyện với web CHẠM. Lỗi mạng đổi thành ChipException để không lẫn với lỗi rời chip. */
-final class Api implements ChipWriter.Server {
+final class Api implements ChipWriter.Server, PlainWriter.Server {
     /** Phiên ghép đã hết hoặc bị ngắt trên web. */
     static final class Expired extends ChipException {
         Expired(String m) {
@@ -144,11 +145,35 @@ final class Api implements ChipWriter.Server {
     }
 
     @Override
+    public PlainWriter.Plan plain(String uid) throws ChipException {
+        JSONObject r = call("plain", "uid", uid, key, target);
+        PlainWriter.Plan p = new PlainWriter.Plan();
+        try {
+            p.url = r.getString("url");
+            p.pwd = Crypto.hex(r.getString("pwd"));
+            p.pack = Crypto.hex(r.getString("pack"));
+            if (p.pwd.length != 4 || p.pack.length != 2) throw new IllegalArgumentException();
+        } catch (JSONException | IllegalArgumentException e) {
+            throw new ChipException("Máy chủ trả lời thiếu thông tin. Tải bản app mới trên web CHẠM.");
+        }
+        return p;
+    }
+
+    @Override
+    public void plainDone(String uid) throws ChipException {
+        report("plain-done", uid, "Thẻ đã ghi xong");
+    }
+
+    @Override
     public void done(String uid) throws ChipException {
+        report("done", uid, "Chip đã ghi và khóa xong");
+    }
+
+    private void report(String op, String uid, String what) throws ChipException {
         ChipException last = null;
         for (int i = 0; i < 3; i++) {
             try {
-                call("done", "uid", uid, key, target);
+                call(op, "uid", uid, key, target);
                 return;
             } catch (Expired | Refused e) {
                 throw e;
@@ -156,6 +181,6 @@ final class Api implements ChipWriter.Server {
                 last = e;
             }
         }
-        throw new ChipException("Chip đã ghi và khóa xong, nhưng chưa báo được về web. Có mạng lại thì áp chip này thêm một lần. (" + last.getMessage() + ")");
+        throw new ChipException(what + ", nhưng chưa báo được về web. Có mạng lại thì áp thẻ này thêm một lần. (" + last.getMessage() + ")");
     }
 }

@@ -1,6 +1,6 @@
 import 'server-only';
-import { randomInt } from 'node:crypto';
-import { and, eq, gt, isNotNull, isNull, lt, sql } from 'drizzle-orm';
+import { createHmac, randomInt } from 'node:crypto';
+import { and, eq, gt, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import { db, members, nfcTags, nfcWriters, passports, products, users, workshops } from '@/db';
 import { log } from './audit';
 import { checkMac, decryptPicc, tagKeys } from './nfc';
@@ -31,7 +31,7 @@ export async function pair(code: unknown, device: unknown) {
 export type Writer = typeof nfcWriters.$inferSelect;
 /**
  * Khóa phiên của app chỉ dùng cho việc ghi chip.
- * Quản trị ghi cho mọi xưởng. Người của xưởng chỉ ghi cho xưởng mình, và mất quyền ngay khi rời xưởng, xưởng bị khóa hay hết gói.
+ * Quản trị cấp chip cho mọi xưởng. Người của xưởng chỉ ghi cho xưởng mình, và mất quyền ngay khi rời xưởng hay xưởng bị khóa.
  */
 export async function writerOf(req: Request): Promise<Writer | null> {
   const t = /^Bearer ([\w-]{40,60})$/.exec(req.headers.get('authorization') ?? '')?.[1];
@@ -41,18 +41,18 @@ export async function writerOf(req: Request): Promise<Writer | null> {
     .where(and(eq(nfcWriters.token, sha(t)), isNotNull(nfcWriters.token), gt(nfcWriters.expiresAt, new Date()), eq(users.locked, false)));
   if (!r) return null;
   if (!r.w.workshopId) return r.role === 'admin' ? r.w : null;
-  return r.member && r.shop === 'approved' && (await planOf(r.w.workshopId)).nfc ? r.w : null;
+  return r.member && r.shop === 'approved' ? r.w : null;
 }
 export const chipUrl = (base: string) => `${base}/t?e=${'0'.repeat(32)}&m=${'0'.repeat(16)}`;
 const chipUid = (v: unknown) => { const u = cleanUid(String(v ?? '')); if (!/^04[0-9A-F]{12}$/.test(u)) throw new Oops('Số chip chưa đúng. Đây có phải chip NXP không?'); return u; };
 
-export async function info(w: Writer) {
+export async function info(w: Writer, only: unknown = '') {
   const site = await siteUrl();
   if (!w.workshopId) return { site, workshops: await db.select({ id: workshops.id, name: workshops.name }).from(workshops).where(eq(workshops.status, 'approved')).orderBy(workshops.name) };
-  // Người của xưởng: trả về những món còn trong kho mà chưa có chip, theo thứ tự số.
+  // Người của xưởng: trả về những món còn trong kho mà chưa có thẻ, theo thứ tự số. Mở từ trang một món thì có cả món đó, để ghi lại được.
   const [shop] = await db.select({ name: workshops.name }).from(workshops).where(eq(workshops.id, w.workshopId));
   const rows = await db.select({ id: products.id, name: products.name, code: passports.code, serial: passports.serial }).from(passports).innerJoin(products, eq(products.id, passports.productId)).leftJoin(nfcTags, eq(nfcTags.passportId, passports.id))
-    .where(and(eq(passports.workshopId, w.workshopId), inStock, isNull(nfcTags.id))).orderBy(products.name, passports.serial).limit(3000);
+    .where(and(eq(passports.workshopId, w.workshopId), isNull(nfcTags.id), or(and(inStock, isNull(passports.plainAt)), and(eq(passports.status, 'active'), eq(passports.code, clean(only).slice(0, 10)))))).orderBy(products.name, passports.serial).limit(3000);
   const g = new Map<string, { id: string; name: string; items: { code: string; serial: number }[] }>();
   for (const r of rows) { const x = g.get(r.id) ?? { id: r.id, name: r.name, items: [] }; x.items.push({ code: r.code, serial: r.serial }); g.set(r.id, x); }
   return { site, shop: shop?.name ?? '', products: [...g.values()] };
@@ -69,6 +69,7 @@ export async function openChip(w: Writer, body: { uid?: unknown; workshop?: unkn
   if (!/^[0-9a-f-]{36}$/.test(workshopId)) throw new Oops('Chọn xưởng trước khi ghi.');
   const [ws] = await db.select({ id: workshops.id, name: workshops.name }).from(workshops).where(eq(workshops.id, workshopId));
   if (!ws) throw new Oops('Không tìm thấy xưởng này. Mở lại app để tải danh sách mới.');
+  if (w.workshopId && !(await planOf(w.workshopId)).nfc) throw new Oops('Chip chống giả 424 có trong gói Pro và Export. Gói của xưởng dùng được thẻ thường như NTAG213.');
   const piece = w.workshopId ? await pieceOf(w, body.passport) : null;
   if (piece?.tag && piece.tag.uid !== uid) throw new Oops(`${piece.product.name} số ${piece.serial} đã có chip khác rồi.`);
   const [made] = await db.insert(nfcTags).values({ uid, workshopId }).onConflictDoNothing().returning({ id: nfcTags.id });
@@ -93,7 +94,27 @@ export async function doneChip(w: Writer, body: { uid?: unknown; passport?: unkn
   if (!t) throw new Oops('Chip này chưa có trên web. Chạm lại từ đầu.');
   if (!w.workshopId) { await log(w.adminId, 'Ghi xong chip', uid, { href: '/quan-tri/nfc', detail: w.device }); return {}; }
   const p = await pieceOf(w, body.passport);
+  await db.update(passports).set({ plainUid: '', plainAt: null }).where(eq(passports.id, p.id));
   if (t.passportId !== p.id) await db.transaction((tx) => attachTag(tx, { uid, passport: p, workshopId: w.workshopId!, userId: w.adminId }));
+  return {};
+}
+/** Thẻ thường: chỉ cần đường dẫn của món và mật khẩu chống ghi đè. Mật khẩu tính từ số thẻ nên không phải cất ở đâu. */
+const plainUid = (v: unknown) => { const u = clean(v); if (!/^[0-9A-F]{8,20}$/.test(u)) throw new Oops('Số thẻ chưa đúng. Áp lại thẻ.'); return u; };
+export async function openPlain(w: Writer, body: { uid?: unknown; passport?: unknown }) {
+  const uid = plainUid(body.uid);
+  if (!w.workshopId) throw new Oops('Thẻ thường gắn với từng món nên phải ghi trong khu của xưởng.');
+  const p = await pieceOf(w, body.passport);
+  if (p.tag) throw new Oops(`${p.product.name} số ${p.serial} đã có chip chống giả rồi.`);
+  const [other] = await db.select({ id: passports.id, workshopId: passports.workshopId, serial: passports.serial, name: products.name }).from(passports).innerJoin(products, eq(products.id, passports.productId)).where(and(eq(passports.plainUid, uid), ne(passports.id, p.id))).limit(1);
+  if (other) throw new Oops(other.workshopId === w.workshopId ? `Thẻ này đang gắn cho ${other.name} số ${other.serial}. Dùng thẻ khác, hoặc mở món đó bấm Bỏ thẻ NFC trước.` : 'Thẻ này đang gắn cho món của xưởng khác. Dùng thẻ khác.');
+  const k = createHmac('sha256', await nfcMaster()).update(`cham:the-thuong:${uid}`).digest('hex').toUpperCase();
+  return { url: `${await siteUrl()}/p/${p.code}?c=1`, pwd: k.slice(0, 8), pack: k.slice(8, 12) };
+}
+export async function donePlain(w: Writer, body: { uid?: unknown; passport?: unknown }) {
+  const uid = plainUid(body.uid);
+  await openPlain(w, body); // kiểm lại lần nữa: trong lúc ghi có thể máy khác vừa gắn món này
+  const p = await pieceOf(w, body.passport);
+  await db.update(passports).set({ plainUid: uid, plainAt: new Date() }).where(eq(passports.id, p.id));
   return {};
 }
 export const dropWriterBy = async (id: string) => { await db.delete(nfcWriters).where(eq(nfcWriters.id, id)); };

@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 BT=$ANDROID_HOME/build-tools/35.0.0; JAR=$ANDROID_HOME/platforms/android-35/android.jar; S=app/src/main; O=$(mktemp -d); M=$S/AndroidManifest.xml; X=(); OUT=../public/cham-app.apk
-if [ "${1:-}" = demo ]; then M=app/src/demo/AndroidManifest.xml; X=(app/src/demo/java app/src/test/java/vn/cham/ghichip/core/FakeChip.java); OUT=/tmp/cham-demo.apk; fi
+if [ "${1:-}" = demo ]; then M=app/src/demo/AndroidManifest.xml; X=(app/src/demo/java app/src/test/java/vn/cham/ghichip/core/FakeChip.java app/src/test/java/vn/cham/ghichip/core/FakeNtag.java); OUT=/tmp/cham-demo.apk; fi
 mkdir -p $O/t $O/c $O/g
 javac -encoding UTF-8 -d $O/t $(find $S/java/vn/cham/ghichip/core app/src/test -name '*.java') && java -cp $O/t vn.cham.ghichip.core.Check
 $BT/aapt2 compile --dir $S/res -o $O/res.zip

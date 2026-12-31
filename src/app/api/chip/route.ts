@@ -1,7 +1,7 @@
 import { clientIp } from '@/lib/auth';
 import { hit } from '@/lib/limit';
 import { Oops } from '@/lib/util';
-import { checkChip, doneChip, dropWriterBy, info, openChip, pair, writerOf } from '@/lib/writer';
+import { checkChip, doneChip, donePlain, dropWriterBy, info, openChip, openPlain, pair, writerOf } from '@/lib/writer';
 
 /** Cổng cho app ghi chip trên Android (thư mục android/). Khóa chỉ trả về cho máy đã ghép, qua HTTPS, từng chip một. */
 const send = (status: number, body: object) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -16,10 +16,12 @@ export async function POST(req: Request) {
     const w = await writerOf(req);
     if (!w) return send(401, { error: 'Máy này chưa ghép hoặc đã hết hạn. Lấy mã mới trên trang Chip NFC.' });
     if (!(await hit(`chip:${w.id}`, 1200, 3600))) return send(429, { error: 'Ghi nhanh quá, đợi vài phút.' });
-    if (b.op === 'info') return send(200, { ...(await info(w)), expiresAt: w.expiresAt.toISOString() });
+    if (b.op === 'info') return send(200, { ...(await info(w, b.passport)), expiresAt: w.expiresAt.toISOString() });
     if (b.op === 'open') return send(200, await openChip(w, b));
     if (b.op === 'check') return send(200, await checkChip(b));
     if (b.op === 'done') return send(200, await doneChip(w, b));
+    if (b.op === 'plain') return send(200, await openPlain(w, b));
+    if (b.op === 'plain-done') return send(200, await donePlain(w, b));
     if (b.op === 'bye') { await dropWriterBy(w.id); return send(200, {}); }
     return send(400, { error: 'App đang dùng bản cũ. Tải bản mới trên trang Chip NFC.' });
   } catch (e) {

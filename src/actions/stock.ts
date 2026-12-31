@@ -6,7 +6,7 @@ import { act } from '@/lib/act';
 import { actWorkshop } from '@/lib/auth';
 import { L } from '@/lib/fmt';
 import { guard } from '@/lib/limit';
-import { cleanCode, planOf } from '@/lib/passport';
+import { cleanCode } from '@/lib/passport';
 import { move, whereIs, WHY } from '@/lib/stock';
 import { cleanUid } from '@/lib/tag';
 import { Oops, str } from '@/lib/util';
@@ -42,7 +42,12 @@ export const finishCheck = act(async (fd) => {
 /** Mã để app ghi chip cho xưởng này. App tự nhận khi bấm trong app, máy khác thì gõ tay. */
 export const pairShop = act(async (fd) => {
   const { workshop: w, user } = await actWorkshop(fd, { approved: true });
-  if (!(await planOf(w.id)).nfc) throw new Oops(L('Tem NFC có trong gói Pro và Export. Nâng gói để dùng.', 'NFC tags come with the Pro and Export plans. Upgrade to use them.'));
   await guard(`pair-shop:${user.id}`, 60, 3600);
   return { data: { code: await newPairCode(user.id, w.id) } };
+});
+/** Bỏ thẻ thường khỏi một món: thẻ hỏng, bong, hoặc muốn dùng lại thẻ cho món khác. */
+export const dropPlain = act(async (fd) => {
+  const { workshop: w } = await actWorkshop(fd);
+  await db.update(passports).set({ plainUid: '', plainAt: null }).where(and(eq(passports.workshopId, w.id), eq(passports.code, cleanCode(String(fd.get('code') ?? '')))));
+  return { ok: L('Đã bỏ thẻ. Thẻ cũ dùng lại cho món khác được.', 'Tag removed. You can reuse it on another piece.') };
 });

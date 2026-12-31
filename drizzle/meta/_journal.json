@@ -64,6 +64,13 @@
       "when": 1798533512317,
       "tag": "0008_kho_hang",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798727015292,
+      "tag": "0009_the_thuong",
+      "breakpoints": true
     }
   ]
 }

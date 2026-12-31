@@ -13,7 +13,7 @@ import android.view.animation.OvershootInterpolator;
 
 /** Hình giữa màn: con chip có dấu CHẠM, vòng ngoài sáu nấc ứng với sáu bước. Xong thì đổi thành con dấu đỏ. */
 final class Dial extends View {
-    private static final int IDLE = 0, WORK = 1, FAIL = 2, DONE = 3, OFF = 4;
+    private static final int IDLE = 0, WORK = 1, FAIL = 2, DONE = 3, OFF = 4, HOLD = 5;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private final RectF r = new RectF();
@@ -33,15 +33,25 @@ final class Dial extends View {
         set(OFF, 0, null);
     }
 
+    /** Đang giữ một thẻ, chờ người dùng bấm ghi. */
+    void hold() {
+        parts = 1;
+        set(HOLD, 0, null);
+    }
+
     void idle() {
         if (mode == IDLE) return;
+        parts = 5;
         ValueAnimator a = ValueAnimator.ofFloat(0, 1).setDuration(2600);
         a.setRepeatCount(ValueAnimator.INFINITE);
         a.setInterpolator(new LinearInterpolator());
         set(IDLE, 0, a);
     }
 
-    void work(int n) {
+    private int parts = 6;
+
+    void work(int n, int of) {
+        parts = of;
         set(WORK, n, ValueAnimator.ofFloat(0, .92f).setDuration(1200));
     }
 
@@ -107,9 +117,9 @@ final class Dial extends View {
     private void chip(Canvas c, float s) {
         float ring = s * .475f, disc = s * .33f, w = s * .026f;
         r.set(-ring, -ring, ring, ring);
-        for (int i = 0; i < 6; i++) {
-            float from = -90 + i * 60 + 3.5f, all = 53;
-            pen(0x33FFFFFF, w);
+        for (int i = 0; i < parts; i++) {
+            float each = 360f / parts, from = -90 + i * each + 3.5f, all = each - 7;
+            pen(mode == HOLD ? Color.WHITE : 0x33FFFFFF, w);
             c.drawArc(r, from, all, false, p);
             float part = mode == WORK ? (i + 1 < step ? 1 : i + 1 == step ? t : 0) : mode == FAIL && i + 1 < step ? 1 : 0;
             pen(Color.WHITE, w);

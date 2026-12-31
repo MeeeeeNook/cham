@@ -154,13 +154,13 @@ public class AppActivity extends Activity implements NfcAdapter.ReaderCallback {
     private void doors() {
         web.loadUrl("about:blank");
         cover(true);
-        head("Chạm", "Ghi chip, in tem và quản lý kho hàng thủ công.");
+        head("Chạm", "Ghi thẻ, in tem và quản lý kho hàng thủ công.");
         TextView shop = k.button("Vào xưởng của tôi", Color.WHITE, Look.NAVY, 0), admin = k.button("Quản trị CHẠM", 0, Color.WHITE, 0x8CFFFFFF);
         shop.setOnClickListener(v -> enter("xuong"));
         admin.setOnClickListener(v -> enter("quan-tri"));
         cover.addView(shop, k.at(34, 56));
         cover.addView(admin, k.at(12, 56));
-        TextView code = k.link("Ghi chip bằng mã", Color.WHITE, v -> startActivity(new Intent(this, writer())));
+        TextView code = k.link("Ghi thẻ bằng mã", Color.WHITE, v -> startActivity(new Intent(this, writer())));
         code.setGravity(Gravity.CENTER);
         cover.addView(code, k.at(10, 0));
     }
@@ -178,7 +178,7 @@ public class AppActivity extends Activity implements NfcAdapter.ReaderCallback {
             TextView go = k.button("Mở CH Play", Color.WHITE, Look.NAVY, 0);
             go.setOnClickListener(v -> open(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.webview"))));
             cover.addView(go, k.at(30, 56));
-            TextView code = k.link("Ghi chip bằng mã", Color.WHITE, v -> startActivity(new Intent(this, writer())));
+            TextView code = k.link("Ghi thẻ bằng mã", Color.WHITE, v -> startActivity(new Intent(this, writer())));
             code.setGravity(Gravity.CENTER);
             cover.addView(code, k.at(10, 0));
             return;
@@ -443,7 +443,7 @@ public class AppActivity extends Activity implements NfcAdapter.ReaderCallback {
                     Uri u = Uri.parse(web.getUrl());
                     startActivityForResult(new Intent(AppActivity.this, writer()).putExtra("code", o.getString("code")).putExtra("product", o.optString("product")).putExtra("passport", o.optString("passport")).putExtra("site", u.getScheme() + "://" + u.getEncodedAuthority()), CHIP);
                 } catch (JSONException e) {
-                    toast("Không mở được phần ghi chip.");
+                    toast("Không mở được phần ghi thẻ.");
                 }
             });
         }

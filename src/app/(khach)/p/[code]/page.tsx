@@ -52,7 +52,7 @@ export default async function Page({ params, searchParams }: Props) {
   const data = (await planOf(p.workshopId)).sub?.plan === 'export';
   const hands = p.events.filter((e) => e.type === 'claimed' || e.type === 'transferred').length;
   return (
-    <LangProvider lang={F.lang}><main lang={F.lang}><ScanPing code={p.code} k={one(q.k)} />
+    <LangProvider lang={F.lang}><main lang={F.lang}><ScanPing code={p.code} k={one(q.k)} c={one(q.c) === '1'} />
       <div className="pv0"><div className="wrap stack" style={{ gap: 14 }}>
         {want && <div className="row"><span className="grow" /><LangMenu now={F.lang} /></div>}
         {one(q.nhan) && mine && <p className="msg ok" role="status">{t('Món đồ đã vào tủ đồ của bạn.', 'This piece is now in your collection.')}</p>}

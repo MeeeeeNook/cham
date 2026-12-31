@@ -22,9 +22,9 @@ export function ChipButton({ w, product, code, children, className = 'btn full' 
     return r.data.code;
   }
   if (inApp) return <div className="stack s"><button type="button" className={className} disabled={busy} onClick={async () => { const c = await get(); if (c) app()!.write(JSON.stringify({ code: c, product: product ?? '', passport: code ?? '' })); }}>{busy ? t('Đang mở…', 'Opening…') : children}</button>{err && <p className="msg err" role="alert">{err}</p>}</div>;
-  return <Sheet title={t('Ghi chip bằng máy Android', 'Write chips with an Android phone')} trigger={children} className={className}>
-    <p>{t('Chip chống giả phải ghi bằng app CHẠM trên máy Android có NFC. iPhone chưa ghi được loại chip này.', 'Anti-copy chips are written with the CHẠM app on an Android phone with NFC. iPhones cannot write this kind of chip yet.')}</p>
-    {pair ? <><p>{t('Mở app CHẠM, bấm Ghi chip bằng mã, rồi nhập:', 'Open the CHẠM app, tap Ghi chip bằng mã, then enter:')}</p><p className="num paircode">{pair}</p><p className="small muted">{t('Mã dùng một lần, trong 10 phút. Máy đó ghi được chip trong 24 giờ, không vào được tài khoản.', 'One use, within 10 minutes. That phone can write chips for 24 hours and cannot open your account.')}</p></>
+  return <Sheet title={w ? t('Ghi thẻ bằng máy Android', 'Write tags with an Android phone') : t('Ghi thẻ bằng máy Android', 'Write chips with an Android phone')} trigger={children} className={className}>
+    <p>{t('Dùng app CHẠM trên máy Android có NFC. App tự nhận loại thẻ, hỏi lại rồi mới ghi. Máy đi mượn thì lấy mã, khỏi đăng nhập.', 'Use the CHẠM app on an Android phone with NFC. It recognises the tag and asks before writing. On a borrowed phone, use a code instead of signing in.')}</p>
+    {pair ? <><p>{t('Mở app CHẠM, bấm Ghi thẻ bằng mã, rồi nhập:', 'Open the CHẠM app, tap Ghi thẻ bằng mã, then enter:')}</p><p className="num paircode">{pair}</p><p className="small muted">{t('Mã dùng một lần, trong 10 phút. Máy đó ghi được chip trong 24 giờ, không vào được tài khoản.', 'One use, within 10 minutes. That phone can write chips for 24 hours and cannot open your account.')}</p></>
       : <><a className="btn alt full" href="/cham-app.apk" download>{t('Tải app cho máy Android', 'Download the Android app')}</a><button type="button" className="btn full" disabled={busy} onClick={async () => setPair(await get())}>{busy ? t('Đang tạo…', 'Creating…') : t('Lấy mã cho máy mượn', 'Get a code for another phone')}</button></>}
     {err && <p className="msg err" role="alert">{err}</p>}</Sheet>;
 }

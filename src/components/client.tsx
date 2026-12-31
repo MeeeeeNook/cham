@@ -248,8 +248,8 @@ export function Tabs({ items, label }: { items: { href: string; icon: string; te
   );
 }
 /** Ghi nhận một lượt quét sau khi trang hiện ra. */
-export function ScanPing({ code, k }: { code: string; k?: string }) {
-  useEffect(() => { fetch('/api/quet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, k }), keepalive: true }).catch(() => {}); }, [code, k]);
+export function ScanPing({ code, k, c }: { code: string; k?: string; c?: boolean }) {
+  useEffect(() => { fetch('/api/quet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, k, c }), keepalive: true }).catch(() => {}); }, [code, k, c]);
   return null;
 }
 export function Print({ children }: { children?: ReactNode } = {}) { const { t } = useF(); return <button className="btn" type="button" onClick={() => window.print()}>{children ?? t('In tem', 'Print tags')}</button>; }

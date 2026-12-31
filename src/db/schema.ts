@@ -246,6 +246,9 @@ export const passports = pgTable('passports', {
   place: text('place').notNull().default(''),
   outAt: at('out_at'),
   outWhy: text('out_why').notNull().default(''),
+  /* Thẻ NFC thường (NTAG213, 215): chỉ chứa đường dẫn, không có chữ ký. Chip chống giả nằm ở nfc_tags. */
+  plainUid: text('plain_uid').notNull().default(''),
+  plainAt: at('plain_at'),
   seenAt: at('seen_at'), // lần cuối quét thấy khi kiểm kho
   createdAt: created(),
 }, (t) => [

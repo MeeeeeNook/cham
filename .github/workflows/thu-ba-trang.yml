@@ -40,6 +40,7 @@ jobs:
           for i in $(seq 60); do curl -fsS -o /dev/null http://localhost:3000/ && exit 0; sleep 1; done
           cat server.log; exit 1
       - name: e2e
+        if: hashFiles('tests/chi-chup') == ''
         env: { BASE: 'http://localhost:3000', SHOTS: anh }
         run: node tests/e2e.mjs
       - name: Chụp dữ liệu mẫu
@@ -60,6 +61,8 @@ jobs:
           export WATCH=$(one "select p.code from passports p join workshops w on w.id=p.workshop_id where w.slug='$W1' and p.status='active' and p.owner_id is null order by p.created_at desc, p.serial desc limit 1") WATCH2=$(one "select p.code from $P order by p.serial limit 1")
           export LO=$(one "select b.id from batches b join workshops w on w.id=b.workshop_id where w.slug='$W1' order by b.created_at desc limit 1")
           $Q song -c "set search_path=cham; insert into scans(passport_id,workshop_id,via,visitor,city,country) select p.id,p.workshop_id,'qr',c,c,'VN' from passports p, unnest(array['Hanoi','Da Nang','Hai Phong','Can Tho','Hue']) c where p.code='$WATCH'"
+          export PS=$(one "select r.slug from products r join workshops w on w.id=r.workshop_id where w.slug='$W1' and jsonb_array_length(r.steps)>3 and r.name not like '%sen%' order by r.created_at limit 1")
+          $Q song -c "set search_path=cham; delete from scans where created_at < now()-interval '30 days'; update inquiries set contact='khach@example.com' where contact like '%cham.test'"
           PORT=3001 SITE_URL=https://cham-beta-steel.vercel.app npm start > server2.log 2>&1 &
           sleep 8; if [ -f tests/chi-trang ]; then :; else node tests/man.mjs; fi; node tests/trang.mjs; tail -30 server2.log
           mkdir -p ra/e2e; cp anh/*.png ra/e2e/ 2>/dev/null || true

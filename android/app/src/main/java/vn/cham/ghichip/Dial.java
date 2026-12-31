@@ -95,7 +95,7 @@ final class Dial extends View {
 
     @Override
     protected void onMeasure(int w, int h) {
-        int want = k.dp(230), width = MeasureSpec.getSize(w);
+        int want = k.dp(100), width = MeasureSpec.getSize(w);
         setMeasuredDimension(width, MeasureSpec.getMode(h) == MeasureSpec.EXACTLY ? MeasureSpec.getSize(h) : want);
     }
 

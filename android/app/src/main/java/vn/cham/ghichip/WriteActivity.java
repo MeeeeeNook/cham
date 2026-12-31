@@ -471,8 +471,8 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
 
         dial = new Dial(this, k);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, 0, 1);
-        p.topMargin = p.bottomMargin = k.dp(18);
-        dial.setMinimumHeight(k.dp(230));
+        p.topMargin = p.bottomMargin = k.dp(12);
+        dial.setMinimumHeight(k.dp(100));
         page.addView(dial, p);
 
         title = k.text("", 34, Color.WHITE, k.title);
@@ -500,7 +500,7 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
             else forget(null);
         });
         foot.addView(quit);
-        page.addView(foot, k.at(12, 0));
+        page.addView(foot, k.at(8, 0));
         idle();
         listen();
     }
@@ -806,7 +806,7 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
         dial.hold();
         yes.setText(shop ? "Ghi cho món số " + p.serial : "Ghi thẻ này");
         yes.setOnClickListener(v -> agree(uid, ""));
-        many.setText("Ghi liền các thẻ " + i.name + " trống");
+        many.setText("Ghi liền các thẻ trống");
         many.setOnClickListener(v -> agree(uid, i.name));
         yes.setVisibility(View.VISIBLE);
         many.setVisibility(shop && now.todo.size() > 1 && i.state == TagInfo.State.BLANK ? View.VISIBLE : View.GONE);

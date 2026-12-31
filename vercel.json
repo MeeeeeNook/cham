@@ -1,5 +1,1 @@
-{
-  "framework": "nextjs",
-  "regions": ["sin1"],
-  "crons": [{ "path": "/api/nhip", "schedule": "0 1 * * *" }]
-}
+{"framework":"nextjs","regions":["sin1"],"git":{"deploymentEnabled":false}}

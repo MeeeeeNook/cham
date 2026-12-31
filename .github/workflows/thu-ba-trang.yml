@@ -1,0 +1,72 @@
+# Nhánh thử, không gộp vào main. Mọi khóa ở đây là khóa giả.
+name: thu-ba-trang
+on:
+  push:
+    branches: [thu-ba-trang]
+permissions:
+  contents: write
+jobs:
+  thu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: cham, POSTGRES_PASSWORD: cham, POSTGRES_DB: cham }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U cham" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://cham:cham@localhost:5432/cham
+      SETUP_TOKEN: thu-khoi-tao-123
+      ADMIN_CODES: THUMAQUANTRI01,THUMAQUANTRI02
+      ANTHROPIC_API_KEY: thu
+      ANTHROPIC_BASE_URL: http://localhost:3199
+      SEPAY_API_KEY: thu
+      INSECURE_COOKIE: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Chạy máy chủ
+        run: |
+          npm start > server.log 2>&1 &
+          for i in $(seq 60); do curl -fsS -o /dev/null http://localhost:3000/ && exit 0; sleep 1; done
+          cat server.log; exit 1
+      - name: e2e
+        env: { BASE: 'http://localhost:3000', SHOTS: anh }
+        run: node tests/e2e.mjs
+      - name: Chụp dữ liệu mẫu
+        if: always()
+        run: |
+          export PGPASSWORD=cham OUT=ra; Q="psql -h localhost -U cham"; $Q cham -c 'create database song'
+          export DATABASE_URL=postgres://cham:cham@localhost:5432/song SEED_DEMO=1
+          node scripts/migrate.mjs; npm run -s db:seed; npm run -s db:seed
+          one() { $Q song -Atc "set search_path=cham; $1" | tail -n +2; }
+          $Q song -c "set search_path=cham; insert into users(name,email,password_hash) values ('Mai Anh','a@example.invalid','x'),('Hoàng Nam','b@example.invalid','x')"
+          export TOK_A=thu-a-0123456789abcdef TOK_B=thu-b-0123456789abcdef TOK_X=thu-x-0123456789abcdef
+          h() { printf %s "$1" | sha256sum | cut -d' ' -f1; }
+          export W1=$(one "select w.slug from workshop_members m join workshops w on w.id=m.workshop_id join users u on u.id=m.user_id where u.guest order by w.created_at limit 1") W2=xuong-diep-sang
+          $Q song -c "set search_path=cham; insert into sessions(id,user_id,expires_at) select '$(h $TOK_A)',id,now()+interval '1 day' from users where email='a@example.invalid' union all select '$(h $TOK_B)',id,now()+interval '1 day' from users where email='b@example.invalid' union all (select '$(h $TOK_X)',m.user_id,now()+interval '1 day' from workshop_members m join workshops w on w.id=m.workshop_id where w.slug='$W1' and m.role='owner' limit 1)"
+          P="passports p join products r on r.id=p.product_id where r.slug='tranh-dam-cuoi-chuot' and p.owner_id is null and p.status='active'"
+          export CODES=$(one "select string_agg(code,',') from (select p.code from $P order by p.serial desc limit 2) x") CLAIMS=$(one "select string_agg(claim_code,',') from (select p.claim_code from $P order by p.serial desc limit 2) x")
+          export PID=$(one "select r.id from products r join workshops w on w.id=r.workshop_id where w.slug='$W1' and r.status='active' order by r.created_at limit 1")
+          export WATCH=$(one "select p.code from passports p join workshops w on w.id=p.workshop_id where w.slug='$W1' and p.status='active' and p.owner_id is null order by p.created_at desc, p.serial desc limit 1") WATCH2=$(one "select p.code from $P order by p.serial limit 1")
+          export LO=$(one "select b.id from batches b join workshops w on w.id=b.workshop_id where w.slug='$W1' order by b.created_at desc limit 1")
+          $Q song -c "set search_path=cham; insert into scans(passport_id,workshop_id,via,visitor,city,country) select p.id,p.workshop_id,'qr',c,c,'VN' from passports p, unnest(array['Hanoi','Da Nang','Hai Phong','Can Tho','Hue']) c where p.code='$WATCH'"
+          PORT=3001 SITE_URL=https://cham-beta-steel.vercel.app npm start > server2.log 2>&1 &
+          sleep 8; if [ -f tests/chi-trang ]; then :; else node tests/man.mjs; fi; node tests/trang.mjs; tail -30 server2.log
+          mkdir -p ra/e2e; cp anh/*.png ra/e2e/ 2>/dev/null || true
+      - if: always()
+        run: tail -60 server.log || true
+      - name: Cất ảnh sang nhánh riêng
+        if: always()
+        env: { GH: '${{ github.token }}' }
+        run: |
+          cd ra && rm -rf e2e && git init -q && git checkout -q -b anh && git add . && git -c user.name=thu -c user.email=thu@example.invalid commit -qm "Ảnh thử" && git push -qf "https://x-access-token:$GH@github.com/$GITHUB_REPOSITORY" anh:thu-ba-trang-anh

@@ -12,8 +12,13 @@ import android.nfc.NfcAdapter;
 import android.nfc.Tag;
 import android.nfc.tech.IsoDep;
 import android.nfc.tech.Ndef;
+import android.nfc.tech.MifareClassic;
+import android.nfc.tech.MifareUltralight;
 import android.nfc.tech.NdefFormatable;
 import android.nfc.tech.NfcA;
+import android.nfc.tech.NfcB;
+import android.nfc.tech.NfcF;
+import android.nfc.tech.NfcV;
 import android.nfc.tech.TagTechnology;
 import android.os.Build;
 import android.os.Bundle;
@@ -63,6 +68,8 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
     static final String SITE = "https://cham-beta-steel.vercel.app";
     private static final String[] STEPS = {"Đang đọc số chip", "Đang lấy khóa", "Đang ghi đường dẫn", "Đang nạp khóa riêng", "Đang kiểm tra chữ ký", "Đang khóa chip"};
     private static final String[] PLAIN = {"Đang đọc thẻ", "Đang lấy đường dẫn", "Đang ghi đường dẫn", "Đang đọc lại", "Đang đặt mật khẩu"};
+    /** Mọi chuẩn thẻ máy đọc được. Không bỏ qua bước Android dò NDEF, vì thiếu bước đó thì thẻ lạ không ghi được. */
+    static final int ALL = NfcAdapter.FLAG_READER_NFC_A | NfcAdapter.FLAG_READER_NFC_B | NfcAdapter.FLAG_READER_NFC_F | NfcAdapter.FLAG_READER_NFC_V;
     private static final int PAIR = 0, PICK = 1, WRITE = 2, WAIT = 3;
 
     private static final class Piece {
@@ -95,7 +102,7 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
     /** Mở từ trong app, đã đăng nhập: khóa phiên chỉ giữ trong bộ nhớ. */
     private boolean inApp;
     private String token, site;
-    private boolean shop;
+    private boolean shop, nfc424;
     private final Set<String> done = new HashSet<>();
     private final List<Group> groups = new ArrayList<>();
     private final AtomicBoolean busy = new AtomicBoolean();
@@ -105,7 +112,7 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
     private long lastAt;
 
     private Dial dial;
-    private TextView title, body, top, name, change, count, quit, help, yes, many;
+    private TextView title, body, top, name, change, count, quit, help, yes;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -191,7 +198,7 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
         if (nfc == null || !nfc.isEnabled() || !front) return;
         Bundle o = new Bundle();
         o.putInt(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 5000);
-        nfc.enableReaderMode(this, this, NfcAdapter.FLAG_READER_NFC_A | NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK, o);
+        nfc.enableReaderMode(this, this, ALL, o);
     }
 
     private Api api() {
@@ -345,6 +352,7 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
     private void read(JSONObject r) {
         groups.clear();
         shop = r.has("products");
+        nfc424 = !shop || r.optBoolean("nfc", true);
         JSONArray a = r.optJSONArray(shop ? "products" : "workshops");
         String product = extra("product"), one = extra("passport");
         for (int i = 0; a != null && i < a.length(); i++) {
@@ -479,15 +487,13 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
         title.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         page.addView(title);
         body = k.text("", 17, Look.MIST, k.body);
-        body.setMinLines(3);
+        body.setMinLines(2);
         page.addView(body, k.at(8, 0));
         help = k.button("Mở cài đặt NFC", Color.WHITE, Look.NAVY, 0);
         help.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_NFC_SETTINGS)));
         page.addView(help, k.at(14, 56));
         yes = k.button("", Color.WHITE, Look.NAVY, 0);
         page.addView(yes, k.at(14, 56));
-        many = k.button("", 0, Color.WHITE, 0x8CFFFFFF);
-        page.addView(many, k.at(10, 56));
         agreed = series = "";
 
         LinearLayout foot = new LinearLayout(this);
@@ -510,7 +516,7 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
     }
 
     private String label(Piece p) {
-        return p == null ? now.name : now.name + ", số " + p.serial;
+        return p == null ? now.name : now.name + ", số\u00a0" + p.serial;
     }
 
     private void say(boolean paper, String t, String b, String who) {
@@ -520,7 +526,7 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
         if (!t.contentEquals(title.getText())) title.setText(t);
         body.setText(b);
         name.setText(who);
-        for (TextView v : new TextView[] {help, yes, many}) v.setVisibility(View.GONE);
+        for (TextView v : new TextView[] {help, yes}) v.setVisibility(View.GONE);
         count.setText(shop ? (now.todo.isEmpty() ? "Hết món cần ghi" : "Còn " + now.todo.size() + " món") : done.isEmpty() ? "" : "Đã ghi " + done.size() + " chip");
         back.paper(paper, dial.getX() + dial.getWidth() / 2f, dial.getY() + dial.getHeight() / 2f, dial.getWidth() > 0);
         Look.bars(this, paper);
@@ -531,7 +537,7 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
         if (shop && now.todo.isEmpty()) return;
         String who = label(next());
         if (s == 0) {
-            say(false, "Áp thẻ vào lưng máy", series.isEmpty() ? "App tự nhận loại thẻ rồi hỏi lại trước khi ghi." : "Đang ghi liền thẻ " + series + " trống. Thẻ loại khác thì app sẽ hỏi.", who);
+            say(false, "Áp thẻ vào lưng máy", "Loại thẻ nào cũng được.", who);
             dial.idle();
         } else {
             say(false, s == 1 ? "NFC đang tắt" : "Máy không có NFC", s == 1 ? "Bật NFC rồi quay lại đây là ghi được." : "Cần một điện thoại Android có NFC để ghi thẻ.", who);
@@ -580,25 +586,34 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
         /** Còn nằm sát máy hay không. */
         boolean here();
 
-        /** Cách ghi chung của Android cho thẻ lạ. false là thẻ không hỗ trợ. */
-        boolean common(String url) throws IOException;
+        /** Thẻ loại khác, nhìn qua cách đọc chung của Android. null là thẻ không có chỗ chứa đường dẫn. */
+        TagInfo other();
 
-        String type();
+        /** Cách ghi chung của Android. false là thẻ không nhận. */
+        boolean common(String url) throws IOException;
     }
 
     private static final class Real implements Card {
         private final Tag tag;
         private final IsoDep iso;
         private final NfcA raw;
+        private final Ndef ndef;
+        private final NdefFormatable blank;
+        /** Kênh để hỏi thẻ còn đó không, cho những loại không phải chuẩn A. */
+        private final TagTechnology plain;
 
         Real(Tag t) {
             tag = t;
             iso = IsoDep.get(t);
             raw = NfcA.get(t);
+            ndef = Ndef.get(t);
+            blank = NdefFormatable.get(t);
+            TagTechnology v = NfcV.get(t), f = NfcF.get(t);
+            plain = v != null ? v : f != null ? f : raw != null ? raw : NfcB.get(t);
         }
 
-        private static void only(TagTechnology want, TagTechnology... rest) throws IOException {
-            for (TagTechnology x : rest) if (x != null && x.isConnected()) x.close();
+        private void only(TagTechnology want) throws IOException {
+            for (TagTechnology x : new TagTechnology[] {iso, raw, ndef, blank, plain}) if (x != null && x != want && x.isConnected()) x.close();
             if (!want.isConnected()) want.connect();
         }
 
@@ -610,17 +625,22 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
         @Override
         public Ntag424.Link iso() throws IOException {
             if (iso == null) return null;
-            only(iso, raw);
+            only(iso);
             iso.setTimeout(3000);
             return iso::transceive;
         }
 
+        /** Chỉ thẻ loại 2 mới hiểu lệnh đọc trang. Gửi lệnh đó cho MIFARE Classic là thẻ ngừng trả lời. */
+        private boolean paged() {
+            return raw != null && iso == null && raw.getSak() == 0;
+        }
+
         @Override
         public Ntag424.Link raw() throws IOException {
-            if (raw == null) throw new IOException();
+            if (!paged()) return null;
             // Thẻ từ chối một lệnh thì ngừng trả lời, nên mỗi lần bắt đầu là nối lại từ đầu.
             if (raw.isConnected()) raw.close();
-            only(raw, iso);
+            only(raw);
             raw.setTimeout(1000);
             return raw::transceive;
         }
@@ -628,58 +648,66 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
         @Override
         public boolean here() {
             try {
-                if (iso != null) return iso.isConnected();
-                return raw != null && raw.isConnected() && raw.transceive(new byte[] {0x30, 0}).length >= 16;
-            } catch (IOException | SecurityException e) {
+                if (iso != null) {
+                    only(iso);
+                    return iso.isConnected();
+                }
+                if (paged()) {
+                    only(raw);
+                    return raw.transceive(new byte[] {0x30, 0}).length >= 16;
+                }
+                if (plain == null) return false;
+                only(plain);
+                return plain.isConnected();
+            } catch (IOException | RuntimeException e) {
                 return false;
             }
+        }
+
+        @Override
+        public TagInfo other() {
+            String n = MifareClassic.get(tag) != null || raw != null && (raw.getSak() & 0x18) != 0 && iso == null ? "MIFARE Classic" : MifareUltralight.get(tag) != null ? "MIFARE Ultralight" : iso != null ? "Thẻ NFC Type 4" : NfcV.get(tag) != null ? "Thẻ ISO 15693" : NfcF.get(tag) != null ? "FeliCa" : "Thẻ NFC";
+            if (ndef == null) return blank == null ? null : new TagInfo(n, false, TagInfo.State.BLANK, "");
+            NdefMessage m = ndef.getCachedNdefMessage();
+            NdefRecord r = m == null ? null : m.getRecords()[0];
+            String url = r == null || r.toUri() == null ? "" : r.toUri().toString();
+            boolean none = r == null || r.getTnf() == NdefRecord.TNF_EMPTY;
+            return new TagInfo(n, false, !ndef.isWritable() ? TagInfo.State.LOCKED : none ? TagInfo.State.BLANK : url.isEmpty() ? TagInfo.State.OTHER : TagInfo.State.LINK, url);
         }
 
         @Override
         public boolean common(String url) throws IOException {
-            if (raw != null && raw.isConnected()) raw.close();
-            Ndef n = Ndef.get(tag);
-            NdefFormatable f = NdefFormatable.get(tag);
             NdefMessage m = new NdefMessage(NdefRecord.createUri(url));
             try {
-                if (n != null) {
-                    n.connect();
-                    if (!n.isWritable() || n.getMaxSize() < m.getByteArrayLength()) return false;
-                    n.writeNdefMessage(m);
-                    return m.equals(n.getNdefMessage());
+                if (ndef != null) {
+                    only(ndef);
+                    if (!ndef.isWritable() || ndef.getMaxSize() < m.getByteArrayLength()) return false;
+                    ndef.writeNdefMessage(m);
+                    return m.equals(ndef.getNdefMessage());
                 }
-                if (f == null) return false;
-                f.connect();
-                f.format(m);
+                if (blank == null) return false;
+                only(blank);
+                blank.format(m);
                 return true;
             } catch (FormatException e) {
                 return false;
-            } finally {
-                if (n != null) n.close();
-                if (f != null) f.close();
             }
         }
 
-        @Override
-        public String type() {
-            Ndef n = Ndef.get(tag);
-            for (String t : tag.getTechList()) if (t.endsWith("MifareClassic")) return "MIFARE Classic";
-            return n == null ? "Thẻ lạ" : n.getType().contains("type2") ? "Thẻ NFC loại 2" : "Thẻ NFC";
-        }
-
         void close() {
-            try {
-                if (iso != null) iso.close();
-                if (raw != null) raw.close();
-            } catch (IOException | SecurityException e) {
-                // thẻ đã rời máy
+            for (TagTechnology x : new TagTechnology[] {iso, raw, ndef, blank, plain}) {
+                try {
+                    if (x != null) x.close();
+                } catch (IOException | RuntimeException e) {
+                    // thẻ đã rời máy
+                }
             }
         }
     }
 
     /** Thẻ người dùng đã bấm ghi. Lỡ nhấc ra rồi thì áp lại đúng thẻ đó là ghi luôn, khỏi hỏi lần nữa. */
     private volatile String agreed = "";
-    /** Đã chọn ghi liền cả loạt: thẻ trống cùng loại thì ghi luôn. Rỗng là hỏi từng thẻ. */
+    /** Loại thẻ vừa được đồng ý: thẻ trống cùng loại áp tiếp thì ghi luôn, không hỏi lại từng cái. */
     private volatile String series = "";
     private final AtomicBoolean hold = new AtomicBoolean();
     private final Map<String, Integer> stuck = new HashMap<>();
@@ -702,11 +730,11 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
             if (uid.equals(lastUid) && SystemClock.elapsedRealtime() - lastAt < 8000) return;
             TagInfo i = look(card);
             if (i.state == TagInfo.State.LOCKED) {
-                failed(i.name + " đã khóa", "Thẻ này bị khóa vĩnh viễn nên không ghi được nữa. Dùng thẻ khác.", who);
+                failed(i.name + " đã khóa", "Thẻ bị khóa ghi từ trước. Dùng thẻ khác.", who);
                 return;
             }
             if (!shop && !i.secure) {
-                failed(i.name, "Đây là thẻ thường, phải gắn với từng món nên ghi trong khu của xưởng. Khu quản trị chỉ cấp chip NTAG 424 DNA.", who);
+                failed(i.name, "Khu quản trị chỉ cấp chip NTAG 424 DNA. Thẻ khác thì ghi trong khu của xưởng.", who);
                 return;
             }
             boolean blank = i.state == TagInfo.State.BLANK;
@@ -724,7 +752,7 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
         } catch (ChipException e) {
             failed("Chưa ghi được", e.getMessage(), who);
         } catch (IOException | SecurityException e) {
-            failed("Thẻ rời máy sớm quá", "Thẻ không hỏng đâu. Áp lại và giữ yên lâu hơn, app làm tiếp phần còn lại.", who);
+            failed("Thẻ rời máy sớm quá", "Áp lại và giữ yên tới khi máy rung.", who);
         } catch (RuntimeException e) {
             failed("App gặp lỗi", "Chụp màn hình này gửi nhóm CHẠM: " + e, who);
         } finally {
@@ -734,23 +762,28 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
     }
 
     private TagInfo look(Card card) throws IOException, ChipException {
-        Ntag424.Link iso = card.iso();
-        if (iso != null) return TagInfo.iso(iso);
         TagInfo i = null;
-        try {
-            i = TagInfo.ntag(card.raw());
-        } catch (IOException e) {
-            // Vài máy báo mất thẻ khi thẻ lạ từ chối lệnh hỏi loại. Thẻ còn đó thì coi là thẻ lạ.
-            card.raw();
-            if (!card.here()) throw e;
+        Ntag424.Link iso = card.iso(), raw = iso == null ? card.raw() : null;
+        if (iso != null) i = TagInfo.iso(iso);
+        else if (raw != null) {
+            try {
+                i = TagInfo.ntag(raw);
+            } catch (IOException e) {
+                // Vài máy báo mất thẻ khi thẻ lạ từ chối lệnh hỏi loại. Thẻ còn đó thì coi là thẻ lạ.
+                card.raw();
+                if (!card.here()) throw e;
+            }
         }
-        return i != null ? i : new TagInfo(card.type(), false, TagInfo.State.OTHER, "");
+        // Gói chưa có chip chống giả thì 424 vẫn dùng được như một thẻ thường.
+        if (i != null && i.secure && !nfc424) return new TagInfo(i.name, false, i.state, i.url);
+        if (i == null) i = card.other();
+        if (i == null) throw new ChipException("Thẻ này không chứa được đường dẫn, như thẻ ngân hàng hay thẻ xe. Dùng thẻ khác.");
+        return i;
     }
 
     private void write(Card card, TagInfo i, Group g, Piece p, String who, String uid) throws IOException, ChipException {
         busy.set(true);
         Api api = api().target(shop ? "passport" : "workshop", shop ? p.code : g.id);
-        boolean guarded = true;
         int[] at = {0};
         if (i.secure) {
             new ChipWriter(card.iso(), api, (n, t) -> stage(who, STEPS, n)).run(card.id());
@@ -759,9 +792,9 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
                 at[0] = n;
                 stage(who, PLAIN, n);
             };
-            if (i.name.startsWith("NTAG")) {
+            if (i.name.startsWith("NTAG2")) {
                 try {
-                    guarded = new PlainWriter(card.raw(), api, see, stuck.getOrDefault(uid, 0) < 2).run(card.id());
+                    new PlainWriter(card.raw(), api, see, stuck.getOrDefault(uid, 0) < 2).run(card.id());
                 } catch (IOException e) {
                     // Thẻ nhái có con ngắt kết nối khi nghe lệnh mật khẩu. Thử hai lần không được thì chỉ ghi đường dẫn.
                     if (at[0] == 5) stuck.put(uid, stuck.getOrDefault(uid, 0) + 1);
@@ -771,21 +804,19 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
                 see.step(2, "");
                 PlainWriter.Plan plan = api.plain(uid);
                 see.step(3, "");
-                if (!card.common(plan.url)) throw new ChipException("Thẻ này không ghi được đường dẫn. Dùng thẻ NTAG213 hoặc NTAG215.");
+                if (!card.common(plan.url)) throw new ChipException("Thẻ không nhận, có thể vì quá nhỏ hoặc đã khóa. Dùng thẻ khác.");
                 see.step(5, "");
                 api.plainDone(uid);
-                guarded = false;
             }
         }
         lastUid = uid;
         lastAt = SystemClock.elapsedRealtime();
         agreed = "";
-        boolean open = !guarded;
         ui(() -> {
             done.add(uid);
             if (shop) g.todo.remove(p);
             Piece q = next();
-            say(true, "Xong, nhấc thẻ ra", !shop ? "Chip này đã thuộc về " + g.name + ". Áp chip tiếp theo để ghi tiếp." : "Dán thẻ này lên món số " + p.serial + ". " + (q == null ? "Hết món cần ghi rồi." : "Áp thẻ tiếp theo cho món số " + q.serial + ".") + (open ? " Thẻ này không nhận mật khẩu nên người khác vẫn ghi đè được." : ""), who);
+            say(true, "Xong, nhấc thẻ ra", !shop ? "Áp chip tiếp theo để ghi tiếp." : "Dán lên món số " + p.serial + "." + (q == null ? "" : " Áp thẻ tiếp theo, app ghi luôn cho món số " + q.serial + "."), who);
             dial.done(g.name, i.name, shop ? "SỐ " + p.serial : "ĐÃ GHI", new SimpleDateFormat("dd.MM.yyyy", Locale.ROOT).format(new Date()));
         });
         buzz(0, 220);
@@ -800,23 +831,18 @@ public class WriteActivity extends Activity implements NfcAdapter.ReaderCallback
 
     /** Hiện loại thẻ vừa nhận ra và chờ bấm. */
     private void ask(TagInfo i, String uid, Piece p) {
-        String has = i.state == TagInfo.State.BLANK ? "Thẻ còn trống. " : !i.passport().isEmpty() ? "Thẻ đang là của món " + i.passport().substring(0, 5) + "-" + i.passport().substring(5) + ", ghi sẽ thay món đó. " : i.state == TagInfo.State.LINK ? "Thẻ đang có đường dẫn khác, ghi sẽ thay đường dẫn đó. " : i.state == TagInfo.State.GUARDED ? "Thẻ đã có mật khẩu. " : "";
-        if (i.secure && i.url.contains("/t?e=")) has = "Chip này đã ghi cho CHẠM rồi, ghi lại vẫn được. ";
-        say(false, i.name, has + (i.secure ? "Chip chống giả: mỗi lần chạm sinh một chữ ký mới." : "Thẻ thường: chạm là mở hộ chiếu, nhưng chép lại được như mã QR."), label(p));
+        String on = i.passport(), has = i.state == TagInfo.State.BLANK ? "" : !on.isEmpty() ? "Đang là thẻ của món " + on.substring(0, 5) + "-" + on.substring(5) + ", ghi sẽ thay. " : i.url.contains("/t?e=") ? "Chip này đã ghi cho CHẠM rồi. " : i.state == TagInfo.State.GUARDED ? "" : "Thẻ đang có nội dung khác, ghi sẽ thay. ";
+        say(false, i.name, has + i.risk(), label(p));
         dial.hold();
         yes.setText(shop ? "Ghi cho món số " + p.serial : "Ghi thẻ này");
-        yes.setOnClickListener(v -> agree(uid, ""));
-        many.setText("Ghi liền các thẻ trống");
-        many.setOnClickListener(v -> agree(uid, i.name));
+        yes.setOnClickListener(v -> agree(uid, i.name));
         yes.setVisibility(View.VISIBLE);
-        many.setVisibility(shop && now.todo.size() > 1 && i.state == TagInfo.State.BLANK ? View.VISIBLE : View.GONE);
     }
 
     private void agree(String uid, String kind) {
         agreed = uid;
-        if (!kind.isEmpty()) series = kind;
+        series = kind;
         yes.setVisibility(View.GONE);
-        many.setVisibility(View.GONE);
         if (hold.get()) return;
         // Đã nhấc thẻ ra trong lúc đọc: mời áp lại đúng thẻ đó.
         say(false, "Áp lại thẻ này", "Giữ yên tới khi máy rung.", label(next()));

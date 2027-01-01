@@ -248,9 +248,17 @@ export function Tabs({ items, label }: { items: { href: string; icon: string; te
   );
 }
 /** Ghi nhận một lượt quét sau khi trang hiện ra. */
-export function ScanPing({ code, k, c }: { code: string; k?: string; c?: boolean }) {
-  useEffect(() => { fetch('/api/quet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, k, c }), keepalive: true }).catch(() => {}); }, [code, k, c]);
-  return null;
+/** Báo lượt quét rồi hiện tổng số. Trang tự biết được mở từ đâu: thẻ NFC có dấu riêng trong đường dẫn, mở thẳng từ ngoài vào là quét QR, bấm link trong web thì không tính. */
+export function ScanCount({ code, k, c, n, nfc }: { code: string; k?: string; c?: boolean; n: number; nfc: number }) {
+  const { t } = useF(), [s, set] = useState<{ n: number; nfc: number; via?: 'qr' | 'nfc' }>({ n, nfc });
+  useEffect(() => {
+    const e = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined, q = new URLSearchParams(location.search), here = !!e && new URL(e.name).pathname === location.pathname;
+    if (here && e.type !== 'navigate') return;
+    const cam = q.has('q'), out = here && !document.referrer.startsWith(location.origin) && !q.has('s') && !q.has('chu');
+    if (!c && !k && !cam && !out) return;
+    fetch('/api/quet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, k, c }), keepalive: true }).then((r) => (r.status === 200 ? r.json() : null)).then((r) => r && set(r)).catch(() => {});
+  }, [code, k, c]);
+  return <>{s.via && <div><dt>{t('Bạn vừa', 'You just')}</dt><dd>{s.via === 'nfc' ? t('Chạm thẻ NFC', 'Tapped the NFC tag') : t('Quét mã QR', 'Scanned the QR code')}</dd></div>}<div><dt>{t('Đã quét', 'Scanned')}</dt><dd className="num">{s.n ? t(`${s.n} lần`, s.n === 1 ? 'once' : `${s.n} times`) : t('Chưa có lần nào', 'Not yet')}{s.nfc > 0 && s.n > s.nfc ? t(`, ${s.nfc} lần bằng NFC`, `, ${s.nfc} by NFC`) : ''}</dd></div></>;
 }
 export function Print({ children }: { children?: ReactNode } = {}) { const { t } = useF(); return <button className="btn" type="button" onClick={() => window.print()}>{children ?? t('In tem', 'Print tags')}</button>; }
 type StepRow = { title: string; detail: string; image?: string; titleEn?: string; detailEn?: string };

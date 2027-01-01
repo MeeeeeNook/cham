@@ -195,11 +195,9 @@ public class PlainTest {
         i = TagInfo.iso(c);
         assertEquals(TagInfo.State.LINK, i.state);
         assertEquals("", i.passport());
-        try {
-            TagInfo.iso(a -> hex("6A82"));
-            fail();
-        } catch (ChipException e) {
-            assertTrue(e.getMessage().contains("không ghi được"));
-        }
+        // Thẻ ngân hàng, thẻ xe: không phải 424, để Android nhìn tiếp xem có chứa được đường dẫn không.
+        assertTrue(TagInfo.iso(a -> hex("6A82")) == null);
+        assertTrue(i.risk().startsWith("Chống giả"));
+        assertTrue(new TagInfo("MIFARE Classic", false, TagInfo.State.BLANK, "").risk().contains("iPhone"));
     }
 }

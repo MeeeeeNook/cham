@@ -17,7 +17,8 @@ const codesOf = (fd: FormData) => String(fd.get('codes') ?? '').split(/[\s,]+/).
 /** Vừa quét được một mã hay một số chip: món nào, đang ở đâu. */
 export const findPiece = act(async (fd) => {
   const { workshop: w } = await actWorkshop(fd), uid = cleanUid(String(fd.get('uid') ?? '')), c = cleanCode(String(fd.get('code') ?? ''));
-  const id = uid.length === 14 ? (await db.select({ id: nfcTags.passportId }).from(nfcTags).where(eq(nfcTags.uid, uid)))[0]?.id : null;
+  // Chip chống giả nằm ở bảng chip, thẻ thường ghi ngay trên hộ chiếu. Loại nào áp vào cũng phải nhận ra.
+  const id = uid ? (await db.select({ id: nfcTags.passportId }).from(nfcTags).where(eq(nfcTags.uid, uid)))[0]?.id ?? (await db.select({ id: passports.id }).from(passports).where(and(eq(passports.workshopId, w.id), eq(passports.plainUid, uid))))[0]?.id : null;
   if (uid && !id) throw new Oops(L('Chip này chưa gắn vào món nào của xưởng.', 'This chip is not attached to any of your pieces.'));
   const p = await db.query.passports.findFirst({ where: and(eq(passports.workshopId, w.id), id ? eq(passports.id, id) : eq(passports.code, c)), with: { product: { columns: { name: true } } } });
   if (!p) throw new Oops(L('Tem này không phải của xưởng mình.', 'This tag does not belong to your workshop.'));

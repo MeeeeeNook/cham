@@ -55,7 +55,7 @@ export async function info(w: Writer, only: unknown = '') {
     .where(and(eq(passports.workshopId, w.workshopId), isNull(nfcTags.id), or(and(inStock, isNull(passports.plainAt)), and(eq(passports.status, 'active'), eq(passports.code, clean(only).slice(0, 10)))))).orderBy(products.name, passports.serial).limit(3000);
   const g = new Map<string, { id: string; name: string; items: { code: string; serial: number }[] }>();
   for (const r of rows) { const x = g.get(r.id) ?? { id: r.id, name: r.name, items: [] }; x.items.push({ code: r.code, serial: r.serial }); g.set(r.id, x); }
-  return { site, shop: shop?.name ?? '', products: [...g.values()] };
+  return { site, shop: shop?.name ?? '', nfc: (await planOf(w.workshopId)).nfc, products: [...g.values()] };
 }
 /** Món đồ mà chip sắp gắn vào. */
 async function pieceOf(w: Writer, code: unknown) {
@@ -105,8 +105,9 @@ export async function openPlain(w: Writer, body: { uid?: unknown; passport?: unk
   if (!w.workshopId) throw new Oops('Thẻ thường gắn với từng món nên phải ghi trong khu của xưởng.');
   const p = await pieceOf(w, body.passport);
   if (p.tag) throw new Oops(`${p.product.name} số ${p.serial} đã có chip chống giả rồi.`);
-  const [other] = await db.select({ id: passports.id, workshopId: passports.workshopId, serial: passports.serial, name: products.name }).from(passports).innerJoin(products, eq(products.id, passports.productId)).where(and(eq(passports.plainUid, uid), ne(passports.id, p.id))).limit(1);
-  if (other) throw new Oops(other.workshopId === w.workshopId ? `Thẻ này đang gắn cho ${other.name} số ${other.serial}. Dùng thẻ khác, hoặc mở món đó bấm Bỏ thẻ NFC trước.` : 'Thẻ này đang gắn cho món của xưởng khác. Dùng thẻ khác.');
+  const [other] = await db.select({ id: passports.id, workshopId: passports.workshopId }).from(passports).where(and(eq(passports.plainUid, uid), ne(passports.workshopId, w.workshopId))).limit(1);
+  // Thẻ của món khác trong cùng xưởng thì cứ ghi đè: app đã hỏi lại người ghi rồi.
+  if (other) throw new Oops('Thẻ này đang gắn cho món của xưởng khác. Dùng thẻ khác.');
   const k = createHmac('sha256', await nfcMaster()).update(`cham:the-thuong:${uid}`).digest('hex').toUpperCase();
   return { url: `${await siteUrl()}/p/${p.code}?c=1`, pwd: k.slice(0, 8), pack: k.slice(8, 12) };
 }
@@ -114,7 +115,10 @@ export async function donePlain(w: Writer, body: { uid?: unknown; passport?: unk
   const uid = plainUid(body.uid);
   await openPlain(w, body); // kiểm lại lần nữa: trong lúc ghi có thể máy khác vừa gắn món này
   const p = await pieceOf(w, body.passport);
-  await db.update(passports).set({ plainUid: uid, plainAt: new Date() }).where(eq(passports.id, p.id));
+  await db.transaction(async (tx) => {
+    await tx.update(passports).set({ plainUid: '', plainAt: null }).where(and(eq(passports.workshopId, w.workshopId!), eq(passports.plainUid, uid), ne(passports.id, p.id)));
+    await tx.update(passports).set({ plainUid: uid, plainAt: new Date() }).where(eq(passports.id, p.id));
+  });
   return {};
 }
 export const dropWriterBy = async (id: string) => { await db.delete(nfcWriters).where(eq(nfcWriters.id, id)); };

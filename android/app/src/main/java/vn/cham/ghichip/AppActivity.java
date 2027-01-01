@@ -406,6 +406,12 @@ public class AppActivity extends Activity implements NfcAdapter.ReaderCallback {
                 return true;
             }
 
+            /** Không có hàm này thì lúc camera chưa lên, Android vẽ một nút phát rất to. */
+            @Override
+            public Bitmap getDefaultVideoPoster() {
+                return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+            }
+
             @Override
             public void onPermissionRequest(PermissionRequest r) {
                 boolean video = false;
@@ -650,8 +656,8 @@ public class AppActivity extends Activity implements NfcAdapter.ReaderCallback {
 
     private void listen() {
         if (nfc == null || !front) return;
-        // Lúc trang không cần đọc thẻ thì vẫn giữ quyền, để chạm nhầm chip không bật trình duyệt đè lên app.
-        if (nfc.isEnabled()) nfc.enableReaderMode(this, this, NfcAdapter.FLAG_READER_NFC_A | (job.equals("ghi") ? 0 : NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK), null);
+        // Lúc trang không cần đọc thẻ thì vẫn giữ quyền: chạm thẻ CHẠM là mở món đó ngay trong app.
+        if (nfc.isEnabled()) nfc.enableReaderMode(this, this, WriteActivity.ALL, null);
     }
 
     private void tell(String kind, String v) {
@@ -662,6 +668,7 @@ public class AppActivity extends Activity implements NfcAdapter.ReaderCallback {
     public void onTagDiscovered(Tag t) {
         String now = job;
         if (now.equals("doc")) tell("uid", Crypto.hex(t.getId()));
+        if (now.isEmpty()) open(Ndef.get(t));
         if (!now.equals("ghi")) return;
         NdefMessage m = new NdefMessage(NdefRecord.createUri(link));
         Ndef n = Ndef.get(t);
@@ -693,6 +700,16 @@ public class AppActivity extends Activity implements NfcAdapter.ReaderCallback {
                 // thẻ đã rời máy
             }
         }
+    }
+
+    private void open(Ndef n) {
+        NdefMessage m = n == null ? null : n.getCachedNdefMessage();
+        Uri u = m == null ? null : m.getRecords()[0].toUri();
+        runOnUiThread(() -> {
+            if (cover.getVisibility() == View.VISIBLE) return;
+            if (u != null && ours(u)) web.loadUrl(u.toString());
+            else toast("Thẻ này chưa có hộ chiếu. Vào Ghi thẻ NFC để ghi.");
+        });
     }
 
     // ---------- Vòng đời ----------

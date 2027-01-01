@@ -21,15 +21,23 @@ public final class TagInfo {
         this.url = url;
     }
 
-    /** Thẻ nói chuẩn ISO 14443-4. Chỉ nhận NTAG 424 DNA. */
-    public static TagInfo iso(Ntag424.Link link) throws IOException, ChipException {
+    /** Nói ngắn về độ an toàn của từng loại, để người ghi tự cân nhắc. */
+    public String risk() {
+        if (secure) return "Chống giả. Chép lại không dùng được.";
+        if (name.startsWith("NTAG2")) return "Chép lại được. App đặt mật khẩu để không ai ghi đè.";
+        if (name.startsWith("MIFARE Classic")) return "Dễ chép, dễ ghi đè. iPhone không đọc được loại này.";
+        return "Chép lại được và người khác ghi đè được.";
+    }
+
+    /** Thẻ nói chuẩn ISO 14443-4. Trả về null nếu không phải NTAG 424 DNA. */
+    public static TagInfo iso(Ntag424.Link link) throws IOException {
         Ntag424 c = new Ntag424(link);
         try {
             c.selectApp();
             byte[] v = c.version();
             if (v.length < 21 || v[0] != 4 || v[1] != 4 || v[3] != 0x30 || v[5] != 0x11) throw new ChipException("");
         } catch (ChipException e) {
-            throw new ChipException("Đây là thẻ ngân hàng, thẻ xe hoặc loại thẻ app không ghi được. Dùng thẻ NTAG213, 215 hoặc 424 DNA.");
+            return null;
         }
         try {
             c.selectNdef();

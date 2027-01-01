@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { findPiece, finishCheck, moveStock } from '@/actions/stock';
@@ -48,15 +49,23 @@ export function StockScan({ w, mode, why, places }: { w: string; mode: Mode; why
   }, [add]);
   const drop = (c: string) => { have.current.clear(); setList((l) => { const n = l.filter((x) => x.code !== c); n.forEach((x) => have.current.add(x.code)); return n; }); seen.current.delete(c); };
   const clear = () => { have.current.clear(); seen.current.clear(); setList([]); };
-  const hint = mode === 'xem' ? t('Quét tem của món muốn xem.', 'Scan the piece you want to open.') : mode === 'nhap' ? t('Quét lần lượt từng món cất vào.', 'Scan each piece as you store it.') : mode === 'xuat' ? t('Quét từng món mang đi.', 'Scan each piece as it leaves.') : t('Quét hết những món đang có trước mặt.', 'Scan every piece you can see.');
-  return <div className="sscan">
-    <div className="cam">{state === 'denied' || state === 'none' ? <div className="nocam"><Icon n="scan" s={40} /><p>{state === 'denied' ? t('Máy đang chặn camera. Cho phép camera trong cài đặt rồi mở lại trang này.', 'The camera is blocked. Allow it in settings, then reopen this page.') : t('Máy này không mở được camera. Gõ mã in dưới tem cũng được.', 'No camera here. You can type the code printed under the tag.')}</p></div> : <><video ref={video} playsInline muted aria-hidden="true" /><div className="aim" /></>}{torch !== null && <button type="button" className="ic" aria-pressed={torch} aria-label={torch ? t('Tắt đèn', 'Light off') : t('Bật đèn', 'Light on')} onClick={flip}><Icon n="light" /></button>}</div>
-    <p aria-live="polite" className={msg ? 'msg warn' : good ? 'msg ok' : 'muted'}>{msg || good || (busy ? t('Đang xem…', 'Checking…') : hint)}</p>
-    <form className="row" onSubmit={(e) => { e.preventDefault(); const c = typed.toUpperCase().replace(/[^0-9A-Z]/g, ''); if (c.length !== 10) return setMsg(t('Mã gồm 10 ký tự, in dưới tem.', 'The code has 10 characters, printed under the tag.')); seen.current.delete(c); add('code', c); setTyped(''); }}><input className="in grow" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('Hoặc gõ mã dưới tem', 'Or type the code')} aria-label={t('Mã 10 ký tự dưới tem', '10-character code under the tag')} autoCapitalize="characters" autoComplete="off" autoCorrect="off" enterKeyHint="go" /><button className="btn alt">{mode === 'xem' ? t('Xem', 'Open') : t('Thêm', 'Add')}</button></form>
+  const [typing, setTyping] = useState(false), [nfc, setNfc] = useState(false);
+  useEffect(() => setNfc('NDEFReader' in window), []);
+  const title = mode === 'xem' ? t('Quét tem', 'Scan') : mode === 'nhap' ? t('Nhập kho', 'Store') : mode === 'xuat' ? t('Xuất kho', 'Check out') : t('Kiểm kho', 'Count stock');
+  const off = state === 'denied' || state === 'none', open = typing || off;
+  const note = msg || good || (busy ? t('Đang xem…', 'Checking…') : off ? (state === 'denied' ? t('Máy đang chặn camera. Mở quyền trong cài đặt, hoặc gõ mã.', 'The camera is blocked. Allow it in settings, or type the code.') : t('Không mở được camera. Gõ mã in dưới tem.', 'No camera here. Type the code under the tag.')) : nfc ? t('Đưa mã QR vào khung hoặc áp thẻ NFC', 'Point at the QR code or touch an NFC tag') : t('Đưa mã QR vào khung', 'Point at the QR code'));
+  return <main className="scanpg">
+    <div className="view"><video ref={video} className={state === 'on' ? 'on' : ''} poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" playsInline muted aria-hidden="true" />
+      <header><Link href={`/xuong/${w}/${mode === 'xem' ? '' : 'kho'}`} className="ic" aria-label={t('Quay lại', 'Back')}><Icon n="back" /></Link><h1>{title}</h1>{torch !== null && <button type="button" className="ic" aria-pressed={torch} aria-label={torch ? t('Tắt đèn', 'Light off') : t('Bật đèn', 'Light on')} onClick={flip}><Icon n="light" /></button>}</header>
+      {!off && <svg className="aim" viewBox="0 0 100 100" aria-hidden="true"><path d="M2 24V12A10 10 0 0 1 12 2H24M76 2H88A10 10 0 0 1 98 12V24M98 76V88A10 10 0 0 1 88 98H76M24 98H12A10 10 0 0 1 2 88V76" /></svg>}
+      <p aria-live="polite" className={msg ? 'bad' : good ? 'ok' : ''}>{note}</p>
+      {!open && <button type="button" className="type" onClick={() => setTyping(true)}>{t('Gõ mã', 'Type the code')}</button>}</div>
+    {(open || list.length > 0) && <div className="tray">
+    {open && <form className="row" onSubmit={(e) => { e.preventDefault(); const c = typed.toUpperCase().replace(/[^0-9A-Z]/g, ''); if (c.length !== 10) return setMsg(t('Mã gồm 10 ký tự, in dưới tem.', 'The code has 10 characters, printed under the tag.')); seen.current.delete(c); add('code', c); setTyped(''); }}><input className="in grow" autoFocus={typing} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('Mã 10 ký tự', '10-character code')} aria-label={t('Mã 10 ký tự dưới tem', '10-character code under the tag')} autoCapitalize="characters" autoComplete="off" autoCorrect="off" enterKeyHint="go" /><button className="btn">{mode === 'xem' ? t('Xem', 'Open') : t('Thêm', 'Add')}</button></form>}
     {mode !== 'xem' && list.length > 0 && <Form action={mode === 'kiem' ? finishCheck : moveStock} hidden={{ w, codes: list.map((x) => x.code).join(','), kind: mode === 'xuat' ? 'out' : 'in' }} onDone={(r) => { if (r.ok) { clear(); setMsg(''); setGood(r.ok); } }}>
       <div className="list">{list.map((p) => <div key={p.code}><span className="grow"><b className="b">{p.name}</b><span className="small muted" style={{ display: 'block' }}>{t(`Số ${p.serial}`, `No. ${p.serial}`)}{p.place ? `, ${p.place}` : ''}</span></span><button type="button" className="ic" aria-label={t(`Bỏ ${p.name} số ${p.serial}`, `Remove ${p.name} no. ${p.serial}`)} onClick={() => drop(p.code)}><Icon n="cross" s={18} /></button></div>)}</div>
       {mode === 'xuat' ? <fieldset className="pickone"><legend className="legend">{t('Vì sao xuất?', 'Why is it leaving?')}</legend>{Object.entries(why).map(([k, v], i) => <label key={k}><input type="radio" name="why" value={k} defaultChecked={!i} /><span>{v}</span></label>)}</fieldset>
         : <label className="field"><span>{mode === 'kiem' ? t('Đang kiểm chỗ nào?', 'Which place are you checking?') : t('Cất ở đâu?', 'Where is it kept?')}</span><input className="in" name="place" list="cho-de" maxLength={60} placeholder={mode === 'kiem' ? t('Để trống là kiểm cả kho', 'Leave empty for everything') : t('Ví dụ: Kệ 2, cửa hàng Hàng Gai', 'Example: Shelf 2, Hàng Gai shop')} /><datalist id="cho-de">{places.map((x) => <option key={x} value={x} />)}</datalist></label>}
-      <Submit>{mode === 'xuat' ? t(`Xuất ${list.length} món`, `Check out ${list.length}`) : mode === 'nhap' ? t(`Nhập ${list.length} món`, `Store ${list.length}`) : t(`Xong, đối chiếu ${list.length} món`, `Done, compare ${list.length}`)}</Submit></Form>}
-  </div>;
+      <Submit>{mode === 'xuat' ? t(`Xuất ${list.length} món`, `Check out ${list.length}`) : mode === 'nhap' ? t(`Nhập ${list.length} món`, `Store ${list.length}`) : t(`Xong, đối chiếu ${list.length} món`, `Done, compare ${list.length}`)}</Submit></Form>}</div>}
+  </main>;
 }

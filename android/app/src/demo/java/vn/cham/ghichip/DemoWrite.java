@@ -33,6 +33,7 @@ public class DemoWrite extends WriteActivity {
         if (u == null) return;
         if (!u.equals(uid)) chip = new DemoChip(uid = u, i.getStringExtra("loai") == null ? "213" : i.getStringExtra("loai"), i.getIntExtra("wait", 60));
         DemoChip c = chip.tap(i.getIntExtra("cut", -1));
+        boolean la = "la".equals(i.getStringExtra("loai")) || "bank".equals(i.getStringExtra("loai"));
         int keep = i.getIntExtra("giu", 60000);
         new Thread(() -> {
             android.os.SystemClock.sleep(keep);
@@ -52,7 +53,7 @@ public class DemoWrite extends WriteActivity {
 
                 @Override
                 public Ntag424.Link raw() {
-                    return c::send;
+                    return la ? null : c::send;
                 }
 
                 @Override
@@ -62,12 +63,12 @@ public class DemoWrite extends WriteActivity {
 
                 @Override
                 public boolean common(String url) {
-                    return false;
+                    return true;
                 }
 
                 @Override
-                public String type() {
-                    return "Thẻ lạ";
+                public vn.cham.ghichip.core.TagInfo other() {
+                    return "bank".equals(i.getStringExtra("loai")) ? null : new vn.cham.ghichip.core.TagInfo("MIFARE Classic", false, vn.cham.ghichip.core.TagInfo.State.BLANK, "");
                 }
             });
             android.util.Log.i("chamdemo", c.url());

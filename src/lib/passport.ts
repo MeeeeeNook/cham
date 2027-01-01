@@ -95,6 +95,8 @@ export async function issueBatch(o: { workshopId: string; productId: string; qua
 
 export type Risk = { cities: number; people: number; watch: boolean };
 /** Dấu hiệu tem bị sao chép: một món đồ không thể ở nhiều nơi trong vài ngày. */
+/** Số lần một món được mở bằng tem, và trong đó bao nhiêu lần là chạm NFC. */
+export async function scansOf(passportId: string) { const [r] = await db.select({ n: sql<number>`count(*)::int`, nfc: sql<number>`count(*) filter (where ${scans.via} = 'nfc')::int` }).from(scans).where(eq(scans.passportId, passportId)); return r; }
 export async function riskOf(passportId: string): Promise<Risk> {
   const [r] = await db.select({
     cities: sql<number>`count(distinct ${scans.city})::int`, people: sql<number>`count(distinct ${scans.visitor})::int`,

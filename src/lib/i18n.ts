@@ -4,12 +4,13 @@ export const T = {
 } as const;
 type V = { k: 'ok' | 'info' | 'warn' | 'bad'; icon: string; vi: [string, string]; en: [string, string] };
 export const VERDICT = {
-  recalled: { k: 'bad', icon: 'cross', vi: ['Hộ chiếu đã bị thu hồi', 'Xưởng không còn bảo đảm cho món đồ này. Đừng mua nếu người bán không giải thích được.'], en: ['This passport was recalled', 'The workshop no longer vouches for this piece. Do not buy it unless the seller can explain why.'] },
-  broken: { k: 'bad', icon: 'cross', vi: ['Hồ sơ không còn nguyên vẹn', 'Nội dung đã bị thay đổi sau khi cấp. Hãy báo cho CHẠM.'], en: ['This record has been altered', 'Its content changed after it was issued. Please report it.'] },
-  nfc: { k: 'ok', icon: 'check', vi: ['Tem NFC thật, vừa chạm xong', 'Chip trên món đồ đã ký đúng cho lần chạm này. Mã này không dùng lại được.'], en: ['Genuine NFC tag, just tapped', 'The chip signed this tap. The code cannot be reused.'] },
-  test: { k: 'ok', icon: 'check', vi: ['Chạm thử thành công', 'Chữ ký của lần chạm này đúng. Gửi đường dẫn này sang máy khác sẽ bị từ chối, vì mỗi lần chạm chỉ dùng một lần.'], en: ['Trial tap accepted', 'The signature of this tap is correct. Send this link to another device and it will be refused: every tap works once.'] },
-  stale: { k: 'info', icon: 'light', vi: ['Đường dẫn này đã cũ', 'Mỗi lần chạm chỉ dùng được một lần, trên đúng chiếc điện thoại đã chạm. Chạm lại vào tem để kiểm tra.'], en: ['This link has expired', 'Each tap works once, on the phone that made it. Tap the tag again to check.'] },
-  watch: { k: 'warn', icon: 'warn', vi: ['Tem này có thể đã bị sao chép', 'Mã được quét ở nhiều nơi trong 7 ngày qua. So kỹ món đồ với ảnh và hỏi lại người bán.'], en: ['This tag may have been copied', 'It was scanned in many places in the last 7 days. Compare the piece closely and ask the seller about it.'] },
-  hasNfc: { k: 'info', icon: 'light', vi: ['Chạm vào tem NFC để chắc chắn hơn', 'Món đồ này có gắn chip. Mã QR có thể bị chụp lại, còn đường dẫn của chip chép đi là hết dùng được.'], en: ['Tap the NFC tag to be sure', 'This piece carries a chip. A QR code can be photographed, a copied chip link does not work.'] },
-  qr: { k: 'info', icon: 'pass', vi: ['Có trong sổ hộ chiếu của CHẠM', 'Mã QR có thể bị chụp lại. Hãy so ảnh, số thứ tự và mô tả với món đồ trên tay.'], en: ['Found in the CHẠM register', 'A QR code can be photographed. Compare the photos and details with the piece in hand.'] },
+  recalled: { k: 'bad', icon: 'cross', vi: ['Hộ chiếu đã bị thu hồi', 'Xưởng không còn bảo đảm cho món này.'], en: ['Passport recalled', 'The workshop no longer vouches for this piece.'] },
+  broken: { k: 'bad', icon: 'cross', vi: ['Hồ sơ đã bị sửa', 'Nội dung khác với lúc cấp. Hãy báo cho CHẠM.'], en: ['Record altered', 'It differs from when it was issued. Please report it.'] },
+  nfc: { k: 'ok', icon: 'check', vi: ['Đã xác thực', 'Chip chống giả vừa ký đúng cho lần chạm này.'], en: ['Verified', 'The anti-copy chip signed this tap.'] },
+  test: { k: 'ok', icon: 'check', vi: ['Chạm thử thành công', 'Đây là tem thử. Chữ ký của lần chạm này đúng.'], en: ['Trial tap accepted', 'This is a trial tag. Its signature is correct.'] },
+  stale: { k: 'info', icon: 'light', vi: ['Lần chạm này đã hết hạn', 'Chạm lại vào thẻ để xác thực.'], en: ['This tap has expired', 'Tap the tag again to verify.'] },
+  watch: { k: 'warn', icon: 'warn', vi: ['Tem này có thể đã bị sao chép', 'Mã bị quét ở nhiều nơi trong 7 ngày. Hỏi kỹ người bán.'], en: ['This tag may have been copied', 'It was scanned in many places this week. Question the seller.'] },
+  hasNfc: { k: 'info', icon: 'light', vi: ['Chạm thẻ NFC để xác thực', 'Món này có chip chống giả. Mã QR thì chụp lại được.'], en: ['Tap the NFC tag to verify', 'This piece has an anti-copy chip. A QR code can be photographed.'] },
+  plain: { k: 'info', icon: 'pass', vi: ['Có trong sổ của CHẠM', 'Thẻ này chép lại được. So ảnh và số với món trên tay.'], en: ['In the CHẠM register', 'This tag can be copied. Compare the photo and number.'] },
+  qr: { k: 'info', icon: 'pass', vi: ['Có trong sổ của CHẠM', 'Mã QR chụp lại được. So ảnh và số với món trên tay.'], en: ['In the CHẠM register', 'A QR code can be photographed. Compare the photo and number.'] },
 } satisfies Record<string, V>;

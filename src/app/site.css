@@ -145,3 +145,12 @@
 @media(min-width:900px){.hbs{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
 @media print{.site,.mainw,body{min-height:0!important;padding-bottom:0!important} .tbar,.foot,.tabs,.preview,.noprint,.crumbs{display:none!important} .hbs{grid-template-columns:1.2fr 1fr;break-inside:avoid} .hb1 section{break-inside:avoid}}
 .pdm{display:grid;gap:38px} .pdm>section{display:grid;gap:14px;align-content:start} .vmap .bx text{paint-order:stroke;stroke:#f4f7fc;stroke-width:4px}
+
+/* Trang mở ra khi quét tem: kết quả, món gì, của ai. Còn lại nằm ở trang Tìm hiểu. */
+.pass{max-width:480px;margin:0 auto;padding:16px var(--pad) 40px;display:grid;gap:18px}
+.seal{display:grid;grid-template-columns:60px 1fr;gap:16px;align-items:center;padding:18px;border-radius:16px;background:var(--wash)} .seal .mk{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--cham)} .seal h1{font-size:27px;line-height:1.1} .seal p{margin-top:4px;line-height:1.4}
+.seal.ok{background:var(--ok-bg)} .seal.ok .mk{background:var(--ok)} .seal.warn{background:var(--warn-bg)} .seal.warn .mk{background:#a56f08} .seal.bad{background:var(--son-bg)} .seal.bad .mk{background:var(--son)}
+.what .im{display:block;aspect-ratio:8/5;border-radius:14px;overflow:hidden;background:var(--wash)} .what .im :is(img,svg){width:100%;height:100%;object-fit:cover} .what h2{font-size:24px;margin:14px 0 8px}
+.what dl>div{display:flex;justify-content:space-between;gap:20px;padding:9px 0;border-top:1px solid var(--line)} .what dt{color:var(--ink2);flex:none} .what dd{font-weight:600;text-align:right}
+.pass .end{display:flex;justify-content:center;gap:24px;flex-wrap:wrap}
+.site:has(.pass) :is(.foot,.tabs,.tbar nav,.tbar .find,.tbar .mb1){display:none}

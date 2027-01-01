@@ -26,5 +26,5 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#f3f5fa' };
 export default async function Root({ children }: { children: ReactNode }) {
   const lang = await getLang(), app = /ChamApp\//.test((await headers()).get('user-agent') ?? '');
-  return <html lang={lang}><body>{/* eslint-disable-next-line @next/next/no-sync-scripts */}{app && <script src="/cham-app.js" />}<LangProvider lang={lang}>{children}</LangProvider></body></html>;
+  return <html lang={lang} data-app={app ? "" : undefined}><body>{/* eslint-disable-next-line @next/next/no-sync-scripts */}{app && <script src="/cham-app.js" />}<LangProvider lang={lang}>{children}</LangProvider></body></html>;
 }

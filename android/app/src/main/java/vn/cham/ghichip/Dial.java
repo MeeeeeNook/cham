@@ -93,6 +93,15 @@ final class Dial extends View {
         super.onDetachedFromWindow();
     }
 
+    /** Màn hình tắt hoặc app ở phía sau thì thôi vẽ, đỡ tốn pin. */
+    @Override
+    protected void onWindowVisibilityChanged(int v) {
+        super.onWindowVisibilityChanged(v);
+        if (run == null) return;
+        if (v == VISIBLE) run.resume();
+        else run.pause();
+    }
+
     @Override
     protected void onMeasure(int w, int h) {
         int want = k.dp(100), width = MeasureSpec.getSize(w);

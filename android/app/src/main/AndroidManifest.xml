@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="vn.cham.ghichip" android:versionCode="3" android:versionName="2.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="vn.cham.ghichip" android:versionCode="4" android:versionName="2.2">
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.NFC" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <queries>
@@ -13,13 +14,13 @@
         </intent>
     </queries>
     <application android:label="@string/app" android:icon="@mipmap/icon" android:theme="@style/Cham" android:allowBackup="false" android:usesCleartextTraffic="false">
-        <activity android:name=".AppActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:screenOrientation="portrait" android:configChanges="orientation|keyboard|keyboardHidden|screenSize|smallestScreenSize|screenLayout|uiMode|density|fontScale">
+        <activity android:name=".AppActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:screenOrientation="portrait" android:configChanges="orientation|keyboard|keyboardHidden|screenSize|smallestScreenSize|screenLayout|uiMode|density|fontScale|fontWeightAdjustment|navigation|colorMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".WriteActivity" android:exported="false" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize" android:screenOrientation="portrait" android:configChanges="orientation|keyboard|keyboardHidden|screenSize|smallestScreenSize|screenLayout|uiMode|density|fontScale" />
+        <activity android:name=".WriteActivity" android:exported="false" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize" android:screenOrientation="portrait" android:configChanges="orientation|keyboard|keyboardHidden|screenSize|smallestScreenSize|screenLayout|uiMode|density|fontScale|fontWeightAdjustment|navigation|colorMode" />
         <provider android:name=".Tep" android:authorities="vn.cham.app.tep" android:exported="false" android:grantUriPermissions="true" />
     </application>
 </manifest>

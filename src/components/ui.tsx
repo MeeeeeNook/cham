@@ -12,13 +12,13 @@ import { Icon } from './icon';
 export function Bar({ title, back, children }: { title: string; back?: string; children?: ReactNode }) {
   return <header className="bar">{back && <Back href={back} />}<h1>{title}</h1>{children}</header>;
 }
-export function Photo({ id, craft, alt = '', eager }: { id?: string | null; craft: string; alt?: string; eager?: boolean }) {
+export function Photo({ id, craft, alt = '', eager, small }: { id?: string | null; craft: string; alt?: string; eager?: boolean; small?: boolean }) {
   // eslint-disable-next-line @next/next/no-img-element
-  if (id) return <img src={`/anh/${id}`} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" />;
+  if (id) return <img src={`/anh/${id}${small ? '?w=160' : ''}`} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" />;
   if (hasArt(craft)) return <span style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: artSvg(craft) }} />;
   return <span style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: 'var(--cham-l)', background: 'var(--wash)' }}><Icon n="box" s={30} /></span>;
 }
-export const Thumb = (p: { id?: string | null; craft: string }) => <span className="thumb"><Photo {...p} /></span>;
+export const Thumb = (p: { id?: string | null; craft: string }) => <span className="thumb"><Photo {...p} small /></span>;
 export const productHref = (p: { id: string; slug?: string | null }) => `/san-pham/${p.slug ?? p.id}`;
 export type CardProduct = { materials?: string; materialsEn?: string; id: string; slug?: string | null; name: string; nameEn: string; craft: string; images: { imageId: string }[]; workshop: { name: string; province?: string } };
 export async function ProductCard({ p, eager, own }: { p: CardProduct; eager?: boolean; own?: boolean }) {

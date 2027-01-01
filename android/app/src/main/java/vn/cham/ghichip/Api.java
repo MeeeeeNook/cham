@@ -82,6 +82,28 @@ final class Api implements ChipWriter.Server, PlainWriter.Server {
         }
     }
 
+    /** Tải một tệp của web CHẠM. Gặp lớp chặn bot thì thử lại như các lệnh khác. */
+    static HttpURLConnection get(String url, String base) throws IOException {
+        for (int i = 0; ; i++) {
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(30000);
+            c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("Accept-Encoding", "identity");
+            if (agent != null) c.setRequestProperty("User-Agent", agent);
+            pass(c, base);
+            int code = c.getResponseCode();
+            if (code == 200) return c;
+            c.disconnect();
+            if (i == 3 || code != 403) throw new IOException("HTTP " + code);
+            try {
+                Thread.sleep(700L << i);
+            } catch (InterruptedException x) {
+                throw new IOException(x);
+            }
+        }
+    }
+
     private JSONObject once(String op, String... kv) throws ChipException {
         HttpURLConnection c = null;
         try {

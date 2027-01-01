@@ -38,11 +38,11 @@ button{cursor:pointer;touch-action:manipulation}
 .ic:active{background:var(--wash)}
 .dot{position:absolute;top:4px;right:2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--son);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
 .tabs{position:fixed;z-index:30;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding-bottom:var(--sab);display:grid;grid-template-columns:repeat(5,1fr)}
-.tabs a{height:var(--tab);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11.5px;font-weight:500;color:var(--ink3);position:relative}
+.tabs a{height:var(--tab);min-width:0;white-space:nowrap;letter-spacing:-.01em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11.5px;font-weight:500;color:var(--ink3);position:relative}
 .tabs a[aria-current]{color:var(--cham);font-weight:700}
 .tabs a.main i{width:46px;height:46px;margin-top:-20px;border-radius:13px;background:var(--cham);color:#fff;display:grid;place-items:center;box-shadow:0 0 0 4px #fff}
 .tabs a.main{color:var(--cham);font-weight:600}
-.tabs .dot{top:5px;right:calc(50% - 22px)}
+.tabs .dot{top:3px;right:calc(50% - 27px)}
 body:has(.stickybuy) .tabs a.main i{width:auto;height:auto;margin:0;background:none;color:inherit;box-shadow:none}
 .logo{display:inline-flex;align-items:center;gap:9px;font:700 22px/1 var(--disp);color:var(--cham)}
 .brandbar{display:none}
@@ -206,11 +206,11 @@ dialog.sheet{border:0;padding:0;margin:auto 0 0;width:100%;max-width:100%;border
 .hub h1{font:700 30px/1.08 var(--disp)} .hub>p{color:#c9d3ec;margin:4px 0 18px} .hub .ic{color:#fff;margin:-6px -8px -6px 0} .hub .ic:active{background:rgba(255,255,255,.14)}
 .hub b{font:700 25px/1.08 var(--disp);display:block} .hub small{display:block;font-size:14.5px;line-height:1.35;margin-top:4px}
 .hub .big{display:flex;align-items:center;min-height:142px;background:#fff;color:var(--cham);border-radius:16px;padding:18px 0 18px 18px;overflow:hidden;position:relative}
-.hub .big>span{width:54%} .hub .big b{font-size:32px} .hub .big small{color:var(--ink2)} .hub .big>svg{position:absolute;right:-34px;top:50%;width:196px;height:196px;translate:0 -50%}
+.hub .big>span{width:calc(100% - 158px);position:relative;z-index:1} .hub .big b{font-size:clamp(25px,8vw,32px)} .hub .big small{color:var(--ink2)} .hub .big>svg{position:absolute;right:-34px;top:50%;width:196px;height:196px;translate:0 -50%}
 .hub .big:active{background:var(--wash)}
 .duo2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px} .duo2>a{background:#2a3873;border-radius:16px;min-height:146px;padding:16px;display:flex;flex-direction:column;justify-content:flex-end;position:relative;overflow:hidden} .duo2>a:active{background:#33428a}
-.duo2 small{color:#c9d3ec} .duo2 .qrx,.duo2 .icx{position:absolute;left:16px;top:16px;width:46px;height:46px;color:#8ea3d6} .duo2 .icx{left:12px;top:12px;width:54px;height:54px} .duo2 .icx svg{width:54px;height:54px;stroke-width:1.5} .duo2 .qrx svg{display:block;width:100%;height:100%}
-.duo2 b,.duo2 small{position:relative}
+.duo2 small{color:#c9d3ec} .duo2 .qrx,.duo2 .icx{display:block;width:46px;height:46px;margin-bottom:auto;color:#8ea3d6} .duo2 .icx{width:54px;height:54px;margin:-4px 0 auto -4px} .duo2 .icx svg{width:54px;height:54px;stroke-width:1.5} .duo2 .qrx svg{display:block;width:100%;height:100%}
+.duo2 b{margin-top:14px}
 
 /* kho hàng */
 .chip i{font-style:normal;opacity:.7}
@@ -232,3 +232,14 @@ dialog.sheet{border:0;padding:0;margin:auto 0 0;width:100%;max-width:100%;border
   .auth .cover .logo{color:#fff} .auth .cover h1{font:700 40px/1.05 var(--disp);margin-top:44px} .auth .cover p{color:#c9d3ec;margin-top:6px} .auth .cover .pop>summary:hover{background:none} .auth .cover .pop>div{color:var(--ink)}
 }
 @media (min-width:900px){.auth .cover svg.weave{display:none} .auth .cover{display:grid;gap:20px} .hub+*{margin-top:0}}
+
+/* Trong app Android: app đã chừa chỗ cho thanh trạng thái và thanh điều hướng, nên trang không chừa thêm. */
+html[data-app]{--sab:0px;--sat:0px}
+html[data-app] body>.tabs,html[data-app] :not(.portal)>.tabs,html[data-app].kb .tabs,html[data-app].kb .stickybuy{display:none}
+@media (max-width:899px){.tabs a{font-size:min(11.5px,3.3vw)}}
+@media (max-width:399px){html[data-app] .tbar .end>a[href="/tim"]{display:none} .tbar .wrap{gap:0} .tbar .end>*{flex:none} .two:has(input[type=date]){grid-template-columns:1fr}}
+.do3 a{text-align:center} .list>a:has(>.tag){flex-wrap:wrap} .list>a:has(>.tag)>.grow{flex:1 1 9em}
+
+/* Khung chờ: hiện ngay khi bấm, trước khi máy chủ trả lời. */
+.wait{display:grid;gap:14px;padding-top:calc(var(--sat) + 20px)} .wait i{display:block;height:62px;border-radius:12px;background:var(--wash)} .wait i:first-child{height:30px;width:46%;margin-bottom:8px}
+@media (prefers-reduced-motion:no-preference){.wait{animation:wait .2s .12s backwards} @keyframes wait{from{opacity:0}}}

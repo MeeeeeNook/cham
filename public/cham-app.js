@@ -23,7 +23,14 @@
     write(m, o) { return new Promise((ok, no) => { const me = { ok: () => { ok(); stop(me); }, fail: no }; const x = start(me, 'ghi', String(m.records[0].data), o?.signal); if (x) x.catch(no); }); }
   };
   window.chamNfc = (kind, v) => { const n = now; if (kind === 'uid') n?.read?.(v); else if (kind === 'ok') n?.ok?.(); else if (kind === 'loi' && n?.fail) { n.fail(new DOMException(v, 'NetworkError')); stop(n); } };
-  /* Thanh trạng thái theo màu đầu trang. */
-  let last = null;
-  setInterval(() => { const h = document.querySelector('.hub,.auth .cover,.pp-cover'), dark = !!h && h.getBoundingClientRect().height > 0 && h.getBoundingClientRect().bottom > 40 && h.getBoundingClientRect().top < 30; if (dark !== last) A.bar((last = dark)); }, 150);
+  /* Thanh trạng thái theo màu đầu trang. Chỉ đo khi trang đổi hoặc khi cuộn, mỗi khung hình nhiều nhất một lần. */
+  let last = null, due = 0;
+  const look = () => { due = 0; const h = document.querySelector('.hub,.auth .cover,.pp-cover'), r = h && h.getBoundingClientRect(), dark = !!r && r.height > 0 && r.bottom > 40 && r.top < 30; if (dark !== last) A.bar((last = dark)); };
+  const soon = () => { if (!due) due = requestAnimationFrame(look); };
+  addEventListener('scroll', soon, { passive: true }); addEventListener('resize', soon); addEventListener('pageshow', soon);
+  new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true });
+  /* Bàn phím mở thì cất thanh dưới, để không che ô đang gõ. */
+  let tall = 0, wide = 0;
+  const keys = () => { if (innerWidth !== wide) { wide = innerWidth; tall = 0; } tall = Math.max(tall, innerHeight); document.documentElement.classList.toggle('kb', innerHeight < tall * .78); };
+  addEventListener('resize', keys); keys(); soon();
 })();

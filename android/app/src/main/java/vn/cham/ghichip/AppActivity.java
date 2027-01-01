@@ -10,6 +10,7 @@ import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
@@ -38,6 +39,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -50,6 +52,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.Arrays;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.json.JSONException;
@@ -109,17 +112,95 @@ public class AppActivity extends Activity implements NfcAdapter.ReaderCallback {
         cover.setClickable(true);
         root.addView(cover, new FrameLayout.LayoutParams(-1, -1));
         Look.insets(root, (l, t, r, d) -> {
+            if (Arrays.equals(edge, new int[] {l, t, r, d})) return;
+            edge = new int[] {l, t, r, d};
             strip.setLayoutParams(new FrameLayout.LayoutParams(-1, t));
             FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-1, -1);
             p.setMargins(l, t, r, d);
             web.setLayoutParams(p);
             cover.setPadding(k.dp(24) + l, k.dp(20) + t, k.dp(24) + r, k.dp(24) + d);
+            if (news != null) news.setPadding(k.dp(20) + l, k.dp(18), k.dp(20) + r, k.dp(10) + d);
         });
         root.setBackgroundColor(Color.WHITE);
         setContentView(root);
         String door = store.getString("door", "");
-        if (door.isEmpty()) doors();
+        if (b != null && ours(Uri.parse(b.getString("at", "")))) {
+            // Máy vừa dọn app khỏi bộ nhớ, như lúc mở camera: về lại đúng trang đang xem.
+            cover(true);
+            head("Chạm", "Đang mở…");
+            web.loadUrl(b.getString("at"));
+        } else if (door.isEmpty()) doors();
         else enter(door);
+        update = new Update(this, shopSite());
+        new Thread(() -> {
+            Update.Info i = update.look();
+            if (i != null) runOnUiThread(() -> offer(i));
+        }).start();
+    }
+
+    private int[] edge = new int[4];
+
+    // ---------- Bản mới ----------
+
+    private Update update;
+    private LinearLayout news;
+    private Update.Info waiting;
+
+    /** Tờ báo có bản mới, nằm dưới màn hình. */
+    private void offer(Update.Info i) {
+        if (isFinishing() || news != null || store.getInt("skip", 0) >= i.code && !i.must && System.currentTimeMillis() - store.getLong("skipAt", 0) < 86400000L) return;
+        news = new LinearLayout(this);
+        news.setOrientation(LinearLayout.VERTICAL);
+        news.setClickable(true);
+        news.setBackgroundColor(Color.WHITE);
+        news.setElevation(k.dp(16));
+        news.setPadding(k.dp(20) + edge[0], k.dp(18), k.dp(20) + edge[2], k.dp(10) + edge[3]);
+        news.addView(k.text("Có bản mới " + i.name, 24, Look.NAVY, k.title));
+        TextView say = k.text(i.note.isEmpty() ? "Cài đè lên bản đang dùng, không phải đăng nhập lại." : i.note, 16, Look.SOFT, k.body), go = k.button("Cập nhật", Look.NAVY, Color.WHITE, 0);
+        news.addView(say, k.at(6, 0));
+        news.addView(go, k.at(16, 52));
+        TextView later = k.link("Để sau", Look.NAVY, v -> {
+            store.edit().putInt("skip", i.code).putLong("skipAt", System.currentTimeMillis()).apply();
+            root.removeView(news);
+            news = null;
+            tintAll();
+        });
+        later.setGravity(Gravity.CENTER);
+        later.setVisibility(i.must ? View.GONE : View.VISIBLE);
+        news.addView(later, k.at(2, 0));
+        go.setOnClickListener(v -> {
+            if (update.allowed()) install(i, go, say);
+            else {
+                waiting = i;
+                open(update.askAllow());
+                toast("Bật cho phép CHẠM cài bản mới, rồi quay lại app.");
+            }
+        });
+        grant = () -> install(i, go, say);
+        root.addView(news, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        tintAll();
+    }
+
+    private Runnable grant;
+
+    private void install(Update.Info i, TextView go, TextView say) {
+        waiting = null;
+        go.setEnabled(false);
+        go.setText("Đang tải…");
+        update.start(i, new Update.Show() {
+            @Override
+            public void step(int n) {
+                go.setText(n > 100 ? "Xác nhận trong hộp thoại của Android" : "Đang tải " + n + "%");
+                if (n > 100) say.setText("Cài xong app tự đóng. Mở lại là dùng được ngay.");
+            }
+
+            @Override
+            public void failed(String why) {
+                go.setEnabled(true);
+                go.setText("Cập nhật");
+                if (!why.isEmpty()) say.setText(why);
+            }
+        });
     }
 
     // ---------- Màn bìa ----------
@@ -129,15 +210,21 @@ public class AppActivity extends Activity implements NfcAdapter.ReaderCallback {
         cover.setVisibility(on ? View.VISIBLE : View.GONE);
         if (on) {
             cover.removeAllViews();
-            Look.bars(this, false);
-        } else tint();
+        }
+        tintAll();
     }
 
     private boolean darkTop;
 
+    private void tintAll() {
+        if (cover.getVisibility() == View.VISIBLE) Look.bars(this, false, news != null);
+        else tint();
+    }
+
     private void tint() {
         strip.setBackgroundColor(darkTop ? Look.NAVY : Color.WHITE);
-        Look.bars(this, !darkTop);
+        // Dưới trang web luôn là nền trắng, nên ba nút điều hướng phải màu tối, kể cả khi đầu trang màu chàm.
+        Look.bars(this, !darkTop, true);
     }
 
     private void head(String title, String text) {
@@ -166,7 +253,7 @@ public class AppActivity extends Activity implements NfcAdapter.ReaderCallback {
     }
 
     /** Trang CHẠM cần nhân trình duyệt từ bản 111. Máy lâu không cập nhật thì nói rõ, đừng để bấm mà không chạy. */
-    private boolean old() {
+    boolean old() {
         Matcher m = Pattern.compile("Chrome/(\\d+)").matcher(web.getSettings().getUserAgentString());
         return m.find() && Integer.parseInt(m.group(1)) < 111;
     }
@@ -186,7 +273,9 @@ public class AppActivity extends Activity implements NfcAdapter.ReaderCallback {
         store.edit().putString("door", door).apply();
         cover(true);
         head("Chạm", "Đang mở…");
-        web.loadUrl(door.equals("quan-tri") ? adminSite() + "/quan-tri" : shopSite() + "/dang-nhap?tiep=/xuong");
+        // Vào thẳng xưởng đã mở lần trước, khỏi chờ hai lần chuyển trang. Hết phiên thì web tự đưa về màn đăng nhập.
+        String shop = store.getString("shop", "");
+        web.loadUrl(door.equals("quan-tri") ? adminSite() + "/quan-tri" : shopSite() + (shop.isEmpty() ? LOGIN : shop));
     }
 
     private void offline() {
@@ -209,7 +298,27 @@ public class AppActivity extends Activity implements NfcAdapter.ReaderCallback {
 
     // ---------- Trang web ----------
 
+    private static final String LOGIN = "/dang-nhap?tiep=/xuong";
+    private static final Pattern SHOP = Pattern.compile("/xuong/(?!mo$|moi$|canh-bao$)[a-z0-9-]+");
     private boolean broken;
+    private String at = "";
+
+    /** Chữ trong trang to theo cài đặt của máy, tối đa 130%. */
+    private void letters() {
+        web.getSettings().setTextZoom(Math.round(100 * Look.scale(this, 1.3f)));
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        letters();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle b) {
+        super.onSaveInstanceState(b);
+        if (cover.getVisibility() != View.VISIBLE) b.putString("at", at);
+    }
 
     private boolean ours(Uri u) {
         String o = u.getScheme() + "://" + u.getEncodedAuthority();
@@ -226,6 +335,8 @@ public class AppActivity extends Activity implements NfcAdapter.ReaderCallback {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setUserAgentString(s.getUserAgentString() + " ChamApp/2");
         Api.agent = s.getUserAgentString();
+        letters();
+        if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.addJavascriptInterface(new Bridge(), "ChamApp");
         web.setWebViewClient(new WebViewClient() {
@@ -249,6 +360,25 @@ public class AppActivity extends Activity implements NfcAdapter.ReaderCallback {
             @Override
             public void onPageCommitVisible(WebView v, String url) {
                 if (!broken && ours(Uri.parse(url))) cover(false);
+            }
+
+            /** Gọi cả khi trang tự chuyển bên trong, không tải lại. */
+            @Override
+            public void doUpdateVisitedHistory(WebView v, String url, boolean again) {
+                Uri u = Uri.parse(url);
+                if (!ours(u)) return;
+                at = url;
+                String p = String.valueOf(u.getPath());
+                if (url.startsWith(shopSite()) && SHOP.matcher(p).matches()) store.edit().putString("shop", p).apply();
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) {
+                // Đổi tài khoản thì xưởng mở lần trước có thể không còn quyền vào.
+                String shop = store.getString("shop", "");
+                if (!r.isForMainFrame() || e.getStatusCode() != 404 || shop.isEmpty() || !shop.equals(r.getUrl().getPath())) return;
+                store.edit().remove("shop").apply();
+                v.loadUrl(shopSite() + LOGIN);
             }
 
             /** Máy thiếu bộ nhớ nên hệ thống dừng phần trang web: dựng lại màn hình thay vì để app tắt. */
@@ -573,6 +703,7 @@ public class AppActivity extends Activity implements NfcAdapter.ReaderCallback {
         front = true;
         web.onResume();
         listen();
+        if (waiting != null && update.allowed()) grant.run();
     }
 
     @Override
@@ -586,6 +717,7 @@ public class AppActivity extends Activity implements NfcAdapter.ReaderCallback {
 
     @Override
     protected void onDestroy() {
+        update.stop();
         if (sheet != null) sheet.destroy();
         root.removeView(web);
         web.destroy();
